@@ -28,3 +28,7 @@ custom applications, AI engineering, infrastructure and security.
 ## Portfolio disclaimer
 All projects are simulated engineering exercises using synthetic data.
 No employer-owned code, confidential information or credentials are used.
+
+## Engineering Portfolio
+
+Explore the [complete portfolio](PORTFOLIO.md) and [scalable ERP & AI architecture](docs/architecture/SCALABLE-ERP-AI-PLATFORM.md).
