@@ -1,8 +1,8 @@
 from odoo import models, fields
 
-class ProjectAAIWorkspace(models.Model):
-    _name = 'project.a.ai.workspace'
-    _description = 'Project A AI Workspace'
+class AIOdoo20Workspace(models.Model):
+    _name = 'ai.odoo20.workspace'
+    _description = 'AI Odoo 20 App'
 
     name = fields.Char(string='Task Name', required=True)
     prompt = fields.Text(string='AI Prompt')

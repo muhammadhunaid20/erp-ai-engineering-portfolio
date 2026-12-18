@@ -1,7 +1,7 @@
 <odoo>
-    <record id="view_project_a_ai_workspace_list" model="ir.ui.view">
-        <field name="name">project.a.ai.workspace.list</field>
-        <field name="model">project.a.ai.workspace</field>
+    <record id="view_ai_odoo20_workspace_list" model="ir.ui.view">
+        <field name="name">ai.odoo20.workspace.list</field>
+        <field name="model">ai.odoo20.workspace</field>
         <field name="arch" type="xml">
             <list>
                 <field name="name"/>
@@ -10,9 +10,9 @@
         </field>
     </record>
 
-    <record id="view_project_a_ai_workspace_form" model="ir.ui.view">
-        <field name="name">project.a.ai.workspace.form</field>
-        <field name="model">project.a.ai.workspace</field>
+    <record id="view_ai_odoo20_workspace_form" model="ir.ui.view">
+        <field name="name">ai.odoo20.workspace.form</field>
+        <field name="model">ai.odoo20.workspace</field>
         <field name="arch" type="xml">
             <form>
                 <sheet>
@@ -27,15 +27,15 @@
         </field>
     </record>
 
-    <record id="action_project_a_ai_workspace" model="ir.actions.act_window">
+    <record id="action_ai_odoo20_workspace" model="ir.actions.act_window">
         <field name="name">AI Workspace</field>
-        <field name="res_model">project.a.ai.workspace</field>
+        <field name="res_model">ai.odoo20.workspace</field>
         <field name="view_mode">list,form</field>
     </record>
 
-    <menuitem id="menu_project_a_ai_root" name="Project A AI"/>
-    <menuitem id="menu_project_a_ai_workspace"
+    <menuitem id="menu_ai_odoo20_root" name="AI Odoo 20 App"/>
+    <menuitem id="menu_ai_odoo20_workspace"
               name="AI Workspace"
-              parent="menu_project_a_ai_root"
-              action="action_project_a_ai_workspace"/>
+              parent="menu_ai_odoo20_root"
+              action="action_ai_odoo20_workspace"/>
 </odoo>
