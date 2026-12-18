@@ -1,0 +1,41 @@
+<odoo>
+    <record id="view_project_a_ai_workspace_list" model="ir.ui.view">
+        <field name="name">project.a.ai.workspace.list</field>
+        <field name="model">project.a.ai.workspace</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_project_a_ai_workspace_form" model="ir.ui.view">
+        <field name="name">project.a.ai.workspace.form</field>
+        <field name="model">project.a.ai.workspace</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="state"/>
+                        <field name="prompt"/>
+                        <field name="response"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_project_a_ai_workspace" model="ir.actions.act_window">
+        <field name="name">AI Workspace</field>
+        <field name="res_model">project.a.ai.workspace</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_project_a_ai_root" name="Project A AI"/>
+    <menuitem id="menu_project_a_ai_workspace"
+              name="AI Workspace"
+              parent="menu_project_a_ai_root"
+              action="action_project_a_ai_workspace"/>
+</odoo>

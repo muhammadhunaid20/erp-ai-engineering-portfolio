@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_project_a_ai_workspace,project.a.ai.workspace,model_project_a_ai_workspace,base.group_user,1,1,1,1
