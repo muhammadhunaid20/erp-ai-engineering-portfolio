@@ -1,4 +1,4 @@
-# ERP & AI Engineering Lab
+# ERP & AI Engineering Portfolio
 
 A platform-independent engineering workspace for building, integrating, deploying and managing ERP applications, AI solutions and business automation.
 
