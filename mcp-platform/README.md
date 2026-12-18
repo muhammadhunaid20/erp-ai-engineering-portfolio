@@ -36,3 +36,8 @@ host with the required environment variables and network access.
 - No LLM orchestration or automatic document ingestion is included.
 - Configure separate database roles, credentials and isolation policies
   before multi-project or production deployment.
+
+## SDK compatibility
+This implementation uses the MCP Python SDK 1.x FastMCP API.
+Dependencies intentionally pin `mcp>=1.0,<2.0` to avoid incompatible
+MCP SDK 2.x API changes. Rebuild the Docker image after dependency updates.
