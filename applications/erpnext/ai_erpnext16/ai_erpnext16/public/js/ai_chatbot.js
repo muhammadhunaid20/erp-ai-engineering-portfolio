@@ -6,20 +6,31 @@
     button.className = "ai-erp-chat-button";
     button.textContent = "AI";
     button.title = "AI ERPNext Assistant";
+    button.setAttribute("aria-label", "Open AI ERPNext Assistant");
 
     const panel = document.createElement("section");
     panel.className = "ai-erp-chat-panel";
-    panel.innerHTML = '<header>AI ERPNext Assistant</header><div class="ai-erp-chat-messages"></div><form><textarea maxlength="4000" placeholder="Ask about this screen..." required></textarea><button type="submit">Send</button></form>';
 
+    const header = document.createElement("header");
+    header.textContent = "AI ERPNext Assistant";
+    const messages = document.createElement("div");
+    messages.className = "ai-erp-chat-messages";
+    const form = document.createElement("form");
+    const input = document.createElement("textarea");
+    input.maxLength = 4000;
+    input.placeholder = "Ask about this screen...";
+    input.required = true;
+    const send = document.createElement("button");
+    send.type = "submit";
+    send.textContent = "Send";
+    form.append(input, send);
+    panel.append(header, messages, form);
     document.body.append(button, panel);
-    const messages = panel.querySelector(".ai-erp-chat-messages");
-    const form = panel.querySelector("form");
-    const input = form.querySelector("textarea");
 
     function addMessage(role, text) {
         const item = document.createElement("p");
         item.className = role;
-        item.textContent = text;
+        item.textContent = String(text || "");
         messages.appendChild(item);
         messages.scrollTop = messages.scrollHeight;
     }
@@ -31,20 +42,26 @@
         const message = input.value.trim();
         if (!message) return;
         input.value = "";
+        send.disabled = true;
         addMessage("user", message);
 
         const route = frappe.get_route ? frappe.get_route() : [];
-        const doctype = route[1] || null;
-        const name = route[2] || null;
-
+        const isForm = route[0] === "Form" && route[1] && route[2];
         try {
             const result = await frappe.call({
                 method: "ai_erpnext16.api.chat.ask",
-                args: { message, doctype, name }
+                args: {
+                    message,
+                    doctype: isForm ? route[1] : null,
+                    name: isForm ? route[2] : null
+                }
             });
             addMessage("assistant", result.message?.answer || "No answer returned.");
         } catch (error) {
-            addMessage("assistant", "Request failed. Access may be denied or the AI provider may be unavailable.");
+            addMessage("assistant", error?.message || "Request failed. Check access and AI provider configuration.");
+        } finally {
+            send.disabled = false;
+            input.focus();
         }
     });
 })();

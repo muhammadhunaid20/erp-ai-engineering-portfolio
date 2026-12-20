@@ -1,6 +1,26 @@
+import json
+import urllib.error
+import urllib.request
+
 import frappe
-import requests
 from frappe import _
+
+
+def _provider():
+    url = (
+        frappe.conf.get("ai_erpnext16_ollama_url")
+        or frappe.conf.get("ai_erpnext_ollama_url")
+        or "http://ollama:11434"
+    ).rstrip("/")
+    if not url.endswith("/api/chat"):
+        url += "/api/chat"
+    model = (
+        frappe.conf.get("ai_erpnext16_model")
+        or frappe.conf.get("ai_erpnext_ollama_model")
+        or "qwen2.5:1.5b"
+    )
+    return url, model
+
 
 @frappe.whitelist()
 def ask(message, doctype=None, name=None):
@@ -11,54 +31,64 @@ def ask(message, doctype=None, name=None):
     if not message or len(message) > 4000:
         frappe.throw(_("Message must contain 1-4000 characters"))
 
-    context = ""
-    if doctype and name:
-        if doctype not in frappe.get_all("DocType", filters={"istable": 0}, pluck="name"):
-            frappe.throw(_("Invalid DocType"), frappe.PermissionError)
+    context = "No document context was supplied."
+    if doctype or name:
+        if not doctype or not name:
+            frappe.throw(_("Both DocType and document name are required"))
+        meta = frappe.get_meta(doctype)
+        if meta.istable or meta.issingle:
+            frappe.throw(_("This document type is not supported"), frappe.PermissionError)
 
         doc = frappe.get_doc(doctype, name)
         doc.check_permission("read")
 
-        meta = frappe.get_meta(doctype)
-        fields = ["name"] + [
-            f.fieldname for f in meta.fields
-            if f.fieldname and f.fieldtype in (
-                "Data", "Select", "Link", "Currency", "Float",
-                "Int", "Date", "Datetime", "Check", "Text"
-            ) and f.permlevel == 0
-        ]
-
+        # Fetch only the record identifier through get_list, which applies
+        # the current user's record-level permissions. Do not serialize doc.
         rows = frappe.get_list(
-            doctype, filters={"name": name},
-            fields=list(dict.fromkeys(fields)), limit_page_length=1
+            doctype,
+            filters={"name": name},
+            fields=["name"],
+            limit_page_length=1,
         )
         if not rows:
             frappe.throw(_("Document is not accessible"), frappe.PermissionError)
-        context = frappe.as_json(rows[0])
+        context = json.dumps({"doctype": doctype, "name": rows[0].name})
 
-    url = frappe.conf.get("ai_erpnext_ollama_url", "http://localhost:11434/api/chat")
-    model = frappe.conf.get("ai_erpnext_ollama_model", "llama3.2")
-
-    try:
-        response = requests.post(
-            url,
-            json={
-                "model": model,
-                "stream": False,
-                "messages": [
-                    {"role": "system", "content":
-                     "You are an ERPNext assistant. Answer only from supplied authorized context. "
-                     "If context is empty or insufficient, say so. Never claim access to other records. "
-                     "Do not execute actions or modify ERP data."},
-                    {"role": "user", "content":
-                     "Authorized current-document context:\n" + context +
-                     "\n\nUser question:\n" + message}
-                ]
+    url, model = _provider()
+    payload = {
+        "model": model,
+        "stream": False,
+        "messages": [
+            {
+                "role": "system",
+                "content": (
+                    "You are an ERPNext assistant. Use only the supplied context. "
+                    "The context may contain only a document identifier, not its "
+                    "business fields. Never invent record values, claim access to "
+                    "other records, execute actions, or modify ERP data. "
+                    "Explain when more authorized information is needed."
+                ),
             },
-            timeout=60
-        )
-        response.raise_for_status()
-        return {"answer": response.json().get("message", {}).get("content", "")}
-    except requests.RequestException:
-        frappe.log_error(frappe.get_traceback(), "AI ERPNext Ollama request failed")
-        frappe.throw(_("AI provider is unavailable. Check the project AI configuration."))
+            {
+                "role": "user",
+                "content": "Current authorized context: " + context +
+                           "\nQuestion: " + message,
+            },
+        ],
+    }
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            result = json.loads(response.read().decode("utf-8"))
+        answer = (result.get("message") or {}).get("content", "").strip()
+        if not answer:
+            frappe.throw(_("The AI provider returned an empty response"))
+        return {"answer": answer}
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        frappe.log_error(str(exc), "AI ERPNext provider error")
+        frappe.throw(_("AI provider unavailable. Check the project AI configuration."))
