@@ -1,0 +1,5 @@
+ARG ERPNEXT_BASE=frappe/erpnext:v16.62.0
+FROM ${ERPNEXT_BASE}
+USER frappe
+COPY --chown=frappe:0 . /home/frappe/frappe-bench/apps/ai_erpnext16
+RUN cd /home/frappe/frappe-bench && ./env/bin/pip install -e apps/ai_erpnext16

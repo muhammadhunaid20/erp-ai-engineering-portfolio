@@ -1,0 +1,2 @@
+include ai_erpnext16/modules.txt
+recursive-include ai_erpnext16 *.json
