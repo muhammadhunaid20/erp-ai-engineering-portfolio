@@ -22,3 +22,8 @@ An early Odoo 19 addon providing an AI workspace foundation.
 
 Community/Enterprise compatibility must be tested in each target environment.
 This is a development beta, not a production-ready AI assistant.
+
+## Status: alpha (v0.1.0-alpha)
+
+**Tested:** static checks only (Python compile, manifest and XML parsing).
+**Not yet tested:** runtime install on Odoo 19 and all features.

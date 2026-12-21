@@ -78,3 +78,8 @@ python -m compileall ai_erpnext16
 ```
 
 License: MIT
+
+## Status: alpha (v0.1.0-alpha)
+
+**Tested on Frappe/ERPNext 16:** chatbot reached a local Ollama model (qwen2.5:1.5b).
+**Not yet tested:** reconciliation fix (stock_value vs bal_val), clean install from this repo, permissions, audit, uninstall.

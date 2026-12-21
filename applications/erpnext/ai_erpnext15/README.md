@@ -78,3 +78,9 @@ python -m compileall ai_erpnext15
 ```
 
 License: MIT
+
+## Status: alpha (v0.1.0-alpha)
+
+**Tested on Frappe/ERPNext 15:** app installs; AI Workspace doctype created; API rejects guests; chat returns a clean error when the AI provider is down; record creation works.
+**Not yet tested:** live LLM responses, reconciliation, RAG, audit, uninstall.
+**Install note:** run `bench --site <site> migrate` after `install-app`.

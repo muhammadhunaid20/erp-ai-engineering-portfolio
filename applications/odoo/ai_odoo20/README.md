@@ -22,3 +22,8 @@ An early Odoo 20 addon providing an AI workspace foundation.
 
 Community/Enterprise compatibility must be tested in each target environment.
 This is a development beta, not a production-ready AI assistant.
+
+## Status: alpha (v0.1.0-alpha)
+
+**Tested:** module installed on Odoo 20 with the workspace model and views.
+**Not yet tested:** live LLM provider, RAG, MCP integration, audit, full isolation.
