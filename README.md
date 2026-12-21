@@ -69,6 +69,11 @@ Products 2–4 represent architecture, foundations and prototypes at differing l
 
 The 1,000+ project figure is an architectural design target, not a measured capacity or production deployment claim.
 
+## Connect
+
+- [LinkedIn](https://www.linkedin.com/in/muhammadhunaid/)
+- [GitHub profile](https://github.com/muhammadhunaid20)
+
 ## Project data and integrity
 
 All projects are simulated engineering exercises using synthetic data. No employer-owned code, confidential information, production credentials or confidential business records are included.
