@@ -54,6 +54,29 @@ def ask(message, doctype=None, name=None):
             frappe.throw(_("Document is not accessible"), frappe.PermissionError)
         context = json.dumps({"doctype": doctype, "name": rows[0].name})
 
+    reconciliation_terms = (
+        "trial balance", "stock balance", "inventory reconciliation",
+        "stock valuation", "inventory gl", "inventory general ledger",
+    )
+    if any(term in message.lower() for term in reconciliation_terms):
+        from ai_erpnext16.api.reconciliation import reconcile
+        result = reconcile()
+        currency = result.get("currency") or ""
+        return {
+            "answer": (
+                "TRIAL BALANCE vs STOCK BALANCE RECONCILIATION\\n"
+                f"Company: {result['company']}\\n"
+                f"Period: {result['from_date']} to {result['to_date']}\\n"
+                f"Stock GL balance: {result['stock_gl_balance']:,.2f} {currency}\\n"
+                f"Stock report value: {result['stock_report_value']:,.2f} {currency}\\n"
+                f"Difference: {result['difference']:,.2f} {currency}\\n"
+                f"Status: {result['status']}\\n"
+                f"Finding: {result['message']}\\n"
+                "Read-only comparison; verify ledger entries before adjustments."
+            ),
+            "reconciliation": result,
+        }
+
     url, model = _provider()
     payload = {
         "model": model,
