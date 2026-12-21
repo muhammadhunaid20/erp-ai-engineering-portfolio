@@ -1,0 +1,17 @@
+# Merge this file with the official Frappe Docker compose file. Every process
+# that imports site apps must run the same image, including both queue workers.
+x-ai-erpnext15-image: &ai-erpnext15-image
+  image: ${ERPNEXT15_APP_IMAGE:-ai-erpnext15:0.1.0}
+  build:
+    context: ../../../applications/erpnext/ai_erpnext15
+    dockerfile: Dockerfile
+    args:
+      ERPNEXT_BASE: ${ERPNEXT_BASE:-frappe/erpnext:version-15}
+
+services:
+  backend: *ai-erpnext15-image
+  frontend: *ai-erpnext15-image
+  websocket: *ai-erpnext15-image
+  scheduler: *ai-erpnext15-image
+  queue-short: *ai-erpnext15-image
+  queue-long: *ai-erpnext15-image
