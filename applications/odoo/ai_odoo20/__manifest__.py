@@ -1,7 +1,7 @@
 {
     'name': 'AI Odoo 20 App',
     'author': 'Muhammad Hunaid',
-    'version': '20.0.1.0.0',
+    'version': '20.0.1.1.0',
     'category': 'Productivity',
     'summary': 'AI workspace foundation for Odoo 20',
     'depends': ['base'],

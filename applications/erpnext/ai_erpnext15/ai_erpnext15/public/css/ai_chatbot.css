@@ -1,0 +1,11 @@
+
+.ai-erp-chat-button{position:fixed;right:24px;bottom:24px;z-index:10000;border:0;border-radius:50%;width:54px;height:54px;background:#2563eb;color:white;font-weight:bold;box-shadow:0 3px 14px #0003;cursor:pointer}
+.ai-erp-chat-panel{display:none;position:fixed;right:24px;bottom:88px;width:350px;height:430px;max-width:calc(100vw - 32px);z-index:10000;background:var(--card-bg,#fff);border:1px solid var(--border-color,#ddd);border-radius:12px;box-shadow:0 5px 25px #0003;overflow:hidden}
+.ai-erp-chat-panel.open{display:flex;flex-direction:column}
+.ai-erp-chat-panel header{padding:14px;font-weight:600;border-bottom:1px solid var(--border-color,#ddd)}
+.ai-erp-chat-messages{padding:12px;overflow:auto;flex:1}
+.ai-erp-chat-messages p{padding:9px;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ai-erp-chat-messages .user{background:var(--subtle-accent,#eaf2ff);margin-left:25px}
+.ai-erp-chat-messages .assistant{background:var(--control-bg,#f4f4f4);margin-right:25px}
+.ai-erp-chat-panel form{display:flex;gap:8px;padding:10px;border-top:1px solid var(--border-color,#ddd)}
+.ai-erp-chat-panel textarea{min-width:0;flex:1;resize:none}
