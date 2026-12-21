@@ -1,4 +1,4 @@
-ARG ERPNEXT_BASE=frappe/erpnext:v16.64.0
+ARG ERPNEXT_BASE=frappe/erpnext:version-15
 FROM ${ERPNEXT_BASE}
 USER frappe
 COPY --chown=frappe:0 . /home/frappe/frappe-bench/apps/ai_erpnext15

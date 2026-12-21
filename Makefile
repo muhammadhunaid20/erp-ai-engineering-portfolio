@@ -11,4 +11,8 @@ ps:
 check:
 > docker compose -f $(ODOO) config -q --no-interpolate
 test:
-> python3 -m pytest -q tests
+> .venv/bin/python -m pytest -q tests
+ADDON_SRC = applications/odoo/ai_odoo20
+ADDON_DST = infrastructure/templates/odoo/custom-addons/ai_odoo20
+sync-addon:
+> rm -rf $(ADDON_DST) && cp -r $(ADDON_SRC) $(ADDON_DST) && find $(ADDON_DST) -name __pycache__ -prune -exec rm -rf {} +

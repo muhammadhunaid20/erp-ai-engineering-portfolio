@@ -1,7 +1,7 @@
 {
   "doctype": "DocType",
   "name": "AI Workspace",
-  "module": "AI ERPNext16",
+  "module": "AI ERPNext15",
   "autoname": "hash",
   "title_field": "title",
   "track_changes": 1,

@@ -14,7 +14,7 @@ A reusable, native Frappe application that adds an AI Workspace and a floating A
 
 ## Requirements
 
-- Frappe Framework 16 / ERPNext 15.
+- Frappe Framework 15 / ERPNext 15.
 - An accessible Ollama-compatible `/api/chat` endpoint.
 - A model installed and available at the configured provider.
 
