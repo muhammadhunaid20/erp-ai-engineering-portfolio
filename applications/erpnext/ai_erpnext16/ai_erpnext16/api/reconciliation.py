@@ -4,12 +4,14 @@ from frappe.utils import getdate, today
 
 
 @frappe.whitelist()
-def reconcile(company=None, from_date=None, to_date=None):
+def reconcile(company=None, from_date=None, to_date=None, fiscal_year=None):
     if frappe.session.user == "Guest":
         frappe.throw(_("Login required"), frappe.PermissionError)
 
-    to_date = getdate(to_date or today())
-    from_date = getdate(from_date or f"{to_date.year}-01-01")
+    fiscal_year = fiscal_year or "2026-2027"
+    fy = frappe.get_doc("Fiscal Year", fiscal_year)
+    from_date = getdate(from_date or fy.year_start_date)
+    to_date = getdate(to_date or fy.year_end_date)
 
     if from_date > to_date:
         frappe.throw(_("From Date cannot be after To Date"))
@@ -46,6 +48,7 @@ def reconcile(company=None, from_date=None, to_date=None):
 
     tb_filters = frappe._dict({
         "company": company,
+        "fiscal_year": fiscal_year,
         "from_date": from_date,
         "to_date": to_date,
         "show_zero_values": 0,
