@@ -1,16 +1,16 @@
-# AI ERP Products
+# AI ERP Application
 
-Four independent ERP AI products.
+One reusable AI ERP Application distributed through four native, independently installable ERP adapters.
 
-| Product | Supported ERP | Edition |
+| Package | Supported ERP | Edition |
 |---|---|---|
-| AI ERPNext 15 | ERPNext 15 | Frappe |
-| AI ERPNext 16 | ERPNext 16 | Frappe |
-| AI Odoo 19 | Odoo 19 | Community / Enterprise |
-| AI Odoo 20 | Odoo 20 | Community / Enterprise |
+| AI ERP Application — ERPNext 15 adapter | ERPNext 15 | Frappe |
+| AI ERP Application — ERPNext 16 adapter | ERPNext 16 | Frappe |
+| AI ERP Application — Odoo 19 adapter | Odoo 19 | Community / Enterprise |
+| AI ERP Application — Odoo 20 adapter | Odoo 20 | Community / Enterprise |
 
-Each product is independently installable and configured per project.
+The four packages share one product identity and target shared AI services while preserving native ERP integration, permissions, lifecycle hooks and migrations.
 
-Products share AI engineering capabilities while retaining native ERP integrations.
+**Important:** the current repository contains four adapter prototypes. Shared-core extraction, clean-install tests, platform permission tests, end-to-end reconciliation tests and production qualification remain in progress. Package generation alone does not certify production readiness.
 
-Compatibility and functionality must be verified against each supported ERP version before release.
+See [AI ERP Application architecture and packaging](products/ai-erp-application/README.md).
