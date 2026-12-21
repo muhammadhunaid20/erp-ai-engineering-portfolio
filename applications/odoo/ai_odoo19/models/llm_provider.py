@@ -49,9 +49,12 @@ class AnthropicProvider:
             raise LLMError("Provider returned HTTP %s." % exc.code) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise LLMError("Could not reach the provider.") from exc
+        if not isinstance(payload, dict):
+            raise LLMError("Provider returned an invalid response.")
         result = "".join(
             item.get("text", "") for item in payload.get("content", [])
-            if item.get("type") == "text"
+            if isinstance(item, dict) and item.get("type") == "text"
+            and isinstance(item.get("text", ""), str)
         ).strip()
         if not result:
             raise LLMError("Provider returned an empty response.")
@@ -90,7 +93,9 @@ class OllamaProvider:
             raise LLMError("Ollama returned HTTP %s." % exc.code) from exc
         except (urllib.error.URLError, TimeoutError) as exc:
             raise LLMError("Could not reach Ollama. Check that its container is running.") from exc
-        result = payload.get("message", {}).get("content", "").strip()
+        message = payload.get("message") if isinstance(payload, dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        result = content.strip() if isinstance(content, str) else ""
         if not result:
             raise LLMError("Ollama returned an empty response.")
         return result

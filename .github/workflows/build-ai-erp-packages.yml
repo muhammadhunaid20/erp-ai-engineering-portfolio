@@ -1,0 +1,145 @@
+name: Build AI ERP Application packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/unified-ai-erp-application
+    tags:
+      - "ai-erp-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package ${{ matrix.label }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: ERPNext 15
+            source: applications/erpnext/ai_erpnext15
+            package: ai-erp-application-erpnext15
+          - label: ERPNext 16
+            source: applications/erpnext/ai_erpnext16
+            package: ai-erp-application-erpnext16
+          - label: Odoo 19
+            source: applications/odoo/ai_odoo19
+            package: ai-erp-application-odoo19
+          - label: Odoo 20
+            source: applications/odoo/ai_odoo20
+            package: ai-erp-application-odoo20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run adapter tests
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests
+
+      - name: Validate Python syntax
+        shell: bash
+        run: |
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+
+          roots = [
+              Path("applications/erpnext/ai_erpnext15"),
+              Path("applications/erpnext/ai_erpnext16"),
+              Path("applications/odoo/ai_odoo19"),
+              Path("applications/odoo/ai_odoo20"),
+          ]
+          for root in roots:
+              if not root.is_dir():
+                  raise SystemExit(f"Missing adapter: {root}")
+              files = list(root.rglob("*.py"))
+              if not files:
+                  raise SystemExit(f"No Python source found in {root}")
+              for path in files:
+                  ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+              print(f"{root}: syntax OK ({len(files)} Python files)")
+          PY
+
+      - name: Validate adapter metadata
+        shell: bash
+        run: |
+          test -f "${{ matrix.source }}/README.md"
+          if [[ "${{ matrix.source }}" == *"odoo"* ]]; then
+            test -f "${{ matrix.source }}/__manifest__.py"
+          else
+            test -f "${{ matrix.source }}/setup.py"
+            test -f "${{ matrix.source }}/pyproject.toml"
+          fi
+
+      - name: Create versioned source archive
+        shell: bash
+        env:
+          SOURCE_DIR: ${{ matrix.source }}
+          PACKAGE_NAME: ${{ matrix.package }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          source = Path(os.environ["SOURCE_DIR"])
+          safe_ref = os.environ["GITHUB_REF_NAME"].replace("/", "-")
+          archive_name = f"{os.environ['PACKAGE_NAME']}-{safe_ref}.zip"
+          output_dir = Path("dist")
+          output_dir.mkdir(exist_ok=True)
+          archive = output_dir / archive_name
+
+          with ZipFile(archive, "w", ZIP_DEFLATED) as package:
+              for path in sorted(source.rglob("*")):
+                  if not path.is_file():
+                      continue
+                  if any(part in {"__pycache__", ".pytest_cache", ".git"} for part in path.parts):
+                      continue
+                  package.write(path, path.relative_to(source.parent))
+
+          with ZipFile(archive) as package:
+              if package.testzip() is not None:
+                  raise SystemExit(f"Archive validation failed: {archive}")
+              if not package.namelist():
+                  raise SystemExit(f"Archive is empty: {archive}")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          archive.with_suffix(archive.suffix + ".sha256").write_text(
+              f"{digest}  {archive.name}\n", encoding="utf-8"
+          )
+          print(f"Created {archive}")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.package }}
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/ai-erp-v')
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/*.zip dist/*.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "AI ERP Application ${GITHUB_REF_NAME}" \
+            --notes "Four ERP-version adapter source packages. These are native app source archives, not standalone ERP installers. Test on a non-production ERP site and verify compatibility before production use."

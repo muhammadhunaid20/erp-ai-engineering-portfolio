@@ -13,5 +13,12 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest
       - run: pytest -q tests
+      - name: Compile all four ERP adapters
+        run: |
+          python -m compileall -q \
+            applications/erpnext/ai_erpnext15/ai_erpnext15 \
+            applications/erpnext/ai_erpnext16/ai_erpnext16 \
+            applications/odoo/ai_odoo19 \
+            applications/odoo/ai_odoo20
       - run: docker compose -f infrastructure/templates/odoo/docker-compose.yml config -q --no-interpolate
       - run: docker build -t mcp-platform ./mcp-platform

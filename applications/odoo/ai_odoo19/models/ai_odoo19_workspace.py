@@ -2,7 +2,7 @@ import json
 import logging
 import os
 
-from odoo import _, fields, models
+from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 from .llm_provider import LLMError, get_provider
@@ -71,17 +71,32 @@ MODEL_ROUTES = {
 }
 
 
-class AIOdoo20Workspace(models.Model):
+class AIOdoo19Workspace(models.Model):
     _name = "ai.odoo19.workspace"
     _description = "AI Odoo 19 App"
 
     name = fields.Char(string="Task Name", required=True)
+    user_id = fields.Many2one(
+        "res.users", string="Owner", required=True, default=lambda self: self.env.uid,
+        readonly=True, index=True,
+    )
     prompt = fields.Text(string="AI Prompt")
     response = fields.Text(string="AI Response")
     state = fields.Selection([
         ("draft", "Draft"),
         ("completed", "Completed"),
     ], default="draft")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if not self.env.su:
+            vals_list = [dict(values, user_id=self.env.uid) for values in vals_list]
+        return super().create(vals_list)
+
+    def write(self, vals):
+        if "user_id" in vals and not self.env.su:
+            raise AccessError(_("Workspace ownership cannot be changed."))
+        return super().write(vals)
 
     def _get_llm_provider(self):
         icp = self.env["ir.config_parameter"].sudo()

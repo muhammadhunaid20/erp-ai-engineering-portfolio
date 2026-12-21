@@ -3,18 +3,28 @@ from frappe import _
 from frappe.utils import getdate, today
 
 
+def _resolve_fiscal_year(company, fiscal_year, target_date):
+    if fiscal_year:
+        return fiscal_year
+
+    fiscal_years = frappe.get_list(
+        "Fiscal Year",
+        filters={
+            "year_start_date": ["<=", target_date],
+            "year_end_date": [">=", target_date],
+        },
+        fields=["name"],
+        limit_page_length=1,
+    )
+    if not fiscal_years:
+        frappe.throw(_("No Fiscal Year covers {0}").format(target_date))
+    return fiscal_years[0].name
+
+
 @frappe.whitelist()
 def reconcile(company=None, from_date=None, to_date=None, fiscal_year=None):
     if frappe.session.user == "Guest":
         frappe.throw(_("Login required"), frappe.PermissionError)
-
-    fiscal_year = fiscal_year or "2026-2027"
-    fy = frappe.get_doc("Fiscal Year", fiscal_year)
-    from_date = getdate(from_date or fy.year_start_date)
-    to_date = getdate(to_date or fy.year_end_date)
-
-    if from_date > to_date:
-        frappe.throw(_("From Date cannot be after To Date"))
 
     company = company or frappe.defaults.get_user_default("Company")
 
@@ -25,6 +35,19 @@ def reconcile(company=None, from_date=None, to_date=None, fiscal_year=None):
         if len(companies) != 1:
             frappe.throw(_("Select a default Company in your user settings"))
         company = companies[0].name
+
+    target_date = getdate(from_date or to_date or today())
+    fiscal_year = _resolve_fiscal_year(company, fiscal_year, target_date)
+    fy = frappe.get_doc("Fiscal Year", fiscal_year)
+    fiscal_start = getdate(fy.year_start_date)
+    fiscal_end = getdate(fy.year_end_date)
+    from_date = getdate(from_date or fiscal_start)
+    to_date = getdate(to_date or fiscal_end)
+
+    if from_date > to_date:
+        frappe.throw(_("From Date cannot be after To Date"))
+    if from_date < fiscal_start or to_date > fiscal_end:
+        frappe.throw(_("Date range must fall within Fiscal Year {0}").format(fiscal_year))
 
     company_doc = frappe.get_doc("Company", company)
     if not frappe.has_permission("Company", "read", doc=company_doc):
@@ -61,8 +84,8 @@ def reconcile(company=None, from_date=None, to_date=None, fiscal_year=None):
         "to_date": to_date,
     })
 
-    _, tb_rows = tb_execute(tb_filters)
-    _, stock_rows = stock_execute(stock_filters)
+    _tb_columns, tb_rows = tb_execute(tb_filters)
+    _stock_columns, stock_rows = stock_execute(stock_filters)
 
     stock_accounts = {
         row.name for row in frappe.get_list(
@@ -96,7 +119,7 @@ def reconcile(company=None, from_date=None, to_date=None, fiscal_year=None):
     difference = gl_value - stock_value
     currency = frappe.get_cached_value("Company", company, "default_currency")
 
-    return {
+    result = {
         "company": company,
         "from_date": str(from_date),
         "to_date": str(to_date),
@@ -113,3 +136,7 @@ def reconcile(company=None, from_date=None, to_date=None, fiscal_year=None):
                  "GL postings, backdated transactions, and valuation settings."
         ),
     }
+    frappe.logger("ai_erpnext16").info(
+        "reconciliation user=%s outcome=%s", frappe.session.user, result["status"]
+    )
+    return result

@@ -1,47 +1,43 @@
 # ERP AI Engineering Lab
 
-Personal enterprise engineering portfolio for ERP platforms,
-custom applications, AI engineering, infrastructure and security.
+Personal enterprise engineering portfolio for ERP platforms, custom applications, AI engineering, infrastructure and security.
 
-## Platforms
+## Flagship product
+
+**AI ERP Application** — one reusable product with four native ERP adapters:
+
+- ERPNext 15
+- ERPNext 16
+- Odoo 19 Community / Enterprise
+- Odoo 20 Community / Enterprise
+
+See [AI ERP Application](products/ai-erp-application/README.md), [adapter contract](products/ai-erp-application/ADAPTER-CONTRACT.md), and [product matrix](PRODUCTS.md).
+
+## Platforms and engineering
+
 - Odoo 19 and 20: standard and custom applications
-- ERPNext: standard and custom applications
-
-## Architecture
+- ERPNext 15 and 16: standard and custom applications
 - Isolated projects and databases
-- Docker and Kubernetes
+- Docker and Kubernetes-ready infrastructure
 - APIs and MCP servers
-- AI agents and RAG
-- Embeddings and vector databases
-- Guardrails and evaluations
-- RBAC, audit logs and security
+- AI agents, RAG, embeddings and vector databases
+- Guardrails, evaluations, RBAC and audit logs
 - CI/CD, backups and monitoring
+- Data engineering and BI
 
 ## Engineering principles
-- Modular architecture
-- Project isolation
-- Version-controlled development
-- Automated testing and deployment
+
+- Modular architecture and shared capabilities
+- Project isolation and version-controlled configuration
+- Extend standard ERP through supported app mechanisms
+- Enforce ERP permissions before AI data access
+- Automated tests and documented deployment
 - Security by design
-- Documented operations
 
 ## Portfolio disclaimer
-All projects are simulated engineering exercises using synthetic data.
-No employer-owned code, confidential information or credentials are used.
 
-## Engineering Portfolio
+All projects are simulated engineering exercises using synthetic data. No employer-owned code, confidential information or credentials are used.
 
-Explore the [complete portfolio](PORTFOLIO.md) and [scalable ERP & AI architecture](docs/architecture/SCALABLE-ERP-AI-PLATFORM.md).
+## Engineering portfolio
 
-
-## Engineering Architecture
-
-- [Portfolio](PORTFOLIO.md)
-- [1,000+ Project Scaling Architecture](docs/architecture/1000-PROJECT-SCALING.md)
-- [Technology Decisions](docs/architecture/TECHNOLOGY-DECISIONS.md)
-- [Odoo 20 Extensions](platforms/odoo-20/README.md)
-- [ERPNext 16 Extensions](platforms/erpnext-16/README.md)
-- [Shared AI Platform](ai-platform/README.md)
-- [MCP Platform](mcp-platform/README.md)
-- [Security and Governance](security/README.md)
-- [Data Engineering and BI](data-platform/README.md)
+Explore [PORTFOLIO.md](PORTFOLIO.md) and the [scalable ERP & AI architecture](docs/architecture/SCALABLE-ERP-AI-PLATFORM.md).
