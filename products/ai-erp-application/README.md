@@ -11,10 +11,11 @@ One reusable AI application with four independently installable ERP adapters.
 | Odoo 19 adapter | `applications/odoo/ai_odoo19` | Odoo 19 Community / Enterprise |
 | Odoo 20 adapter | `applications/odoo/ai_odoo20` | Odoo 20 Community / Enterprise |
 
-The current source folders are retained as compatibility adapters during the
-unification. They are not yet a single shared runtime. Shared domain services
-must be extracted behind stable interfaces before duplicated business logic is
-removed.
+Each package is a version-specific adapter for the same AI ERP Application:
+the products share one name, adapter contract, security expectations and
+release workflow. The current native packages do not yet load one shared runtime
+library; common provider and domain code remains duplicated in some adapters.
+The adapter contract defines the boundary for later shared-core extraction.
 
 ## Target architecture
 
@@ -48,11 +49,18 @@ These ZIPs are version-specific native app source packages, not standalone ERP
 installers and not a claim of production certification. Install them into a
 compatible test ERP first.
 
-## Current verified scope
+## Current verified scope (2026-12-21)
 
-The repository contains four native application prototypes and a basic CI
-workflow. The existing ERPNext 15 README reports alpha status; ERPNext 16 and
-Odoo adapter READMEs/manifests describe their current prototype scope.
-A successful package build does not prove installation or live AI operation.
-Track platform-specific clean-install, permission, provider and reconciliation
-tests before marking any adapter production-ready.
+- ERPNext 15 and ERPNext 16 live sites have the corresponding 0.1.0 adapter
+  installed. Their authenticated chat APIs returned local Ollama responses and
+  their read-only Demo company stock/GL reconciliations returned `MATCH`.
+- The ERPNext 16 frontend site name is `frontend`; the configured host works,
+  while `localhost:8080` needs a matching site host configuration.
+- The ERPNext 16 runtime image has no Node executable. Its static app link was
+  installed in the live frontend container, but a normal image rebuild must
+  package built app assets because backend-local links are not shared to the
+  frontend container.
+- Odoo 19 and Odoo 20 have automated provider, manifest, ACL and owner-rule
+  checks, but no live Odoo runtime was available for installation testing.
+- Automated checks do not establish clean installation, upgrade/uninstall,
+  non-admin permissions or production readiness across all four platforms.

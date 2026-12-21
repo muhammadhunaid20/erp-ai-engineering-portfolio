@@ -1,4 +1,4 @@
-# AI ERPNext 15
+# AI ERP Application — ERPNext 15 adapter
 
 A reusable, native Frappe application that adds an AI Workspace and a floating AI assistant to the ERPNext Desk.
 
@@ -81,6 +81,11 @@ License: MIT
 
 ## Status: alpha (v0.1.0-alpha)
 
-**Tested on Frappe/ERPNext 15:** app installs; AI Workspace doctype created; API rejects guests; chat returns a clean error when the AI provider is down; record creation works.
-**Not yet tested:** live LLM responses, reconciliation, RAG, audit, uninstall.
+**Live checks (2026-12-21):** Frappe 15.131.1 / ERPNext 15.129.3; app 0.1.0
+installed; authenticated chat API returned a local Ollama response; read-only
+Demo company stock/GL reconciliation returned `MATCH` for 2026-2027; workspace
+permissions are System Manager only. The chat endpoint received no business
+record fields and the model replied that more authorized information was needed.
+**Not tested:** clean install, upgrade/uninstall lifecycle, non-admin permission
+behavior, browser rendering, and provider-down behavior after the current update.
 **Install note:** run `bench --site <site> migrate` after `install-app`.

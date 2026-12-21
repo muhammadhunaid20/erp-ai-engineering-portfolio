@@ -7,6 +7,7 @@
     'depends': ['base'],
     'data': [
         'security/ir.access.csv',
+        'security/ai_odoo19_rules.xml',
         'views/ai_odoo19_views.xml',
     ],
     'installable': True,

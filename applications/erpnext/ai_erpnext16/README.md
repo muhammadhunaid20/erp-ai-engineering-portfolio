@@ -1,4 +1,4 @@
-# AI ERPNext 16
+# AI ERP Application — ERPNext 16 adapter
 
 A reusable, native Frappe application that adds an AI Workspace and a floating AI assistant to the ERPNext Desk.
 
@@ -29,6 +29,11 @@ bench --site <site-name> clear-cache
 ```
 
 Restart the site's web and worker processes after deployment if required by your hosting setup.
+The runtime Docker image tested locally did not include Node, so `bench build`
+could link this adapter's plain JS/CSS but exited when it tried to compile other
+assets. Production images that omit Node must include the linked app assets from
+their image build; installing the Python app alone does not guarantee the Desk
+chat button asset is served.
 
 ## Configure
 
@@ -81,5 +86,11 @@ License: MIT
 
 ## Status: alpha (v0.1.0-alpha)
 
-**Tested on Frappe/ERPNext 16:** chatbot reached a local Ollama model (qwen2.5:1.5b).
-**Not yet tested:** reconciliation fix (stock_value vs bal_val), clean install from this repo, permissions, audit, uninstall.
+**Live checks (2026-12-21):** Frappe 16.67.1 / ERPNext 16.64.0; app 0.1.0
+installed; authenticated chat API returned a local Ollama response; read-only
+Demo company stock/GL reconciliation returned `MATCH` for 2026-2027; workspace
+permissions are System Manager only. The local frontend site is named `frontend`,
+so its configured host works but `localhost:8080` returns 404 without a matching
+site host configuration.
+**Not tested:** clean install, upgrade/uninstall lifecycle, non-admin permission
+behavior, browser rendering, and provider-down behavior after the current update.

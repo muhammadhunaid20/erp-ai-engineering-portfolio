@@ -39,6 +39,11 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Run adapter tests
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests
+
       - name: Validate Python syntax
         shell: bash
         run: |
@@ -76,20 +81,44 @@ jobs:
 
       - name: Create versioned source archive
         shell: bash
+        env:
+          SOURCE_DIR: ${{ matrix.source }}
+          PACKAGE_NAME: ${{ matrix.package }}
         run: |
           set -euo pipefail
-          mkdir -p dist
-          safe_ref="${GITHUB_REF_NAME//\//-}"
-          parent="$(dirname "${{ matrix.source }}")"
-          folder="$(basename "${{ matrix.source }}")"
-          archive="${{ matrix.package }}-${safe_ref}.zip"
-          (
-            cd "$parent"
-            zip -qr "$GITHUB_WORKSPACE/dist/$archive" "$folder" \
-              -x "*/__pycache__/*" "*/.pytest_cache/*" "*/.git/*"
+          python - <<'PY'
+          import hashlib
+          import os
+          from pathlib import Path
+          from zipfile import ZIP_DEFLATED, ZipFile
+
+          source = Path(os.environ["SOURCE_DIR"])
+          safe_ref = os.environ["GITHUB_REF_NAME"].replace("/", "-")
+          archive_name = f"{os.environ['PACKAGE_NAME']}-{safe_ref}.zip"
+          output_dir = Path("dist")
+          output_dir.mkdir(exist_ok=True)
+          archive = output_dir / archive_name
+
+          with ZipFile(archive, "w", ZIP_DEFLATED) as package:
+              for path in sorted(source.rglob("*")):
+                  if not path.is_file():
+                      continue
+                  if any(part in {"__pycache__", ".pytest_cache", ".git"} for part in path.parts):
+                      continue
+                  package.write(path, path.relative_to(source.parent))
+
+          with ZipFile(archive) as package:
+              if package.testzip() is not None:
+                  raise SystemExit(f"Archive validation failed: {archive}")
+              if not package.namelist():
+                  raise SystemExit(f"Archive is empty: {archive}")
+
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          archive.with_suffix(archive.suffix + ".sha256").write_text(
+              f"{digest}  {archive.name}\n", encoding="utf-8"
           )
-          cd dist
-          sha256sum "$archive" > "$archive.sha256"
+          print(f"Created {archive}")
+          PY
 
       - uses: actions/upload-artifact@v4
         with:

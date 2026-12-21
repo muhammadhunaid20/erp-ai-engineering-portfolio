@@ -40,7 +40,9 @@ def generate_response(name):
     try:
         with urllib.request.urlopen(request, timeout=90) as result:
             data = json.loads(result.read().decode("utf-8"))
-        answer = (data.get("message") or {}).get("content", "").strip()
+        message_data = data.get("message") if isinstance(data, dict) else None
+        answer_value = message_data.get("content") if isinstance(message_data, dict) else None
+        answer = answer_value.strip() if isinstance(answer_value, str) else ""
         if not answer:
             frappe.throw("The AI provider returned an empty response.")
         doc.response = answer
@@ -48,5 +50,8 @@ def generate_response(name):
         doc.save()
         return {"name": doc.name, "response": answer, "status": doc.status}
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        frappe.log_error(str(exc), "AI ERPNext provider error")
+        frappe.log_error(
+            "Provider request failed (%s)." % type(exc).__name__,
+            "AI ERPNext provider error",
+        )
         frappe.throw("AI provider unavailable. Check the Ollama URL and model.")
