@@ -88,7 +88,7 @@ def reconcile(company=None, from_date=None, to_date=None, fiscal_year=None):
             )
 
     stock_value = sum(
-        float(row.get("stock_value") or 0)
+        float(row.get("bal_val") or 0)
         for row in stock_rows
         if row.get("item_code")
     )
