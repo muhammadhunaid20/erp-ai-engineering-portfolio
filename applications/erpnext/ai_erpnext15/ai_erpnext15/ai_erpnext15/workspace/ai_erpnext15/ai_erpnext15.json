@@ -1,0 +1,29 @@
+{
+  "doctype": "Workspace",
+  "name": "AI ERPNext15",
+  "label": "AI ERPNext 15",
+  "title": "AI ERPNext 15",
+  "module": "AI ERPNext15",
+  "icon": "chat",
+  "public": 1,
+  "is_hidden": 0,
+  "roles": [
+    {"role": "System Manager"}
+  ],
+  "content": "[{\"type\":\"shortcut\",\"data\":{\"shortcut_name\":\"AI Workspaces\",\"col\":3}}]",
+  "shortcuts": [
+    {
+      "label": "AI Workspaces",
+      "type": "DocType",
+      "link_to": "AI Workspace",
+      "doc_view": "List",
+      "color": "Blue",
+      "stats_filter": "[]"
+    }
+  ],
+  "links": [],
+  "charts": [],
+  "number_cards": [],
+  "quick_lists": [],
+  "custom_blocks": []
+}
