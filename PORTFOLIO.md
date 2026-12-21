@@ -1,71 +1,88 @@
-# ERP & AI Engineering Lab
+# Four-Product Engineering Portfolio
 
-## Scalable Enterprise ERP and AI Engineering Architecture
+This repository organizes its work into four reusable engineering products. The products share standards and integration contracts but can be developed, deployed and evaluated independently.
 
-An independent engineering portfolio exploring reusable ERP applications, shared AI intelligence services, multi-project deployments, enterprise integrations, automation, security and data engineering.
+## Product 1 — AI ERP Application
 
-**Architectural target: 1,000+ independently configured ERP and AI projects.**
+A reusable AI application delivered through four native ERP adapters:
 
-## Engineering Vision
-
-Build reusable capabilities once, integrate across multiple ERP platforms, and deploy independently for each project.
-
-## Flagship Engineering Products
-
-| Product | Scope |
+| Adapter | Platform |
 |---|---|
-| Odoo Enterprise Extensions | Native Odoo 20 modular applications |
-| ERPNext Enterprise Extensions | Native ERPNext 16 / Frappe applications |
-| Enterprise ERP AI Platform | Shared AI agents, orchestration and intelligence |
-| ERP Integration Adapters | Odoo, ERPNext and future Dynamics 365 connectivity |
-| MCP Platform | Controlled AI tools and MCP servers |
-| Data Engineering & BI | SQL, Python, ETL/ELT, Snowflake, dbt and Power BI |
-| Infrastructure Platform | Docker, CI/CD, deployment, monitoring and Kubernetes-ready design |
+| ERPNext 15 | Frappe / ERPNext 15 |
+| ERPNext 16 | Frappe / ERPNext 16 |
+| Odoo 19 | Community / Enterprise |
+| Odoo 20 | Community / Enterprise |
 
-## Shared AI Capabilities
+The adapters provide native ERP integration while targeting common AI capabilities. See the [product architecture](products/ai-erp-application/README.md) and [adapter contract](products/ai-erp-application/ADAPTER-CONTRACT.md).
 
-- Specialist agents: Finance, Inventory, Procurement, Audit and Operations.
-- RAG, embeddings and pgvector.
-- Role-based access control (RBAC).
-- Guardrails, approval workflows and audit logging.
-- Evaluation frameworks and AI quality testing.
-- REST APIs, MCP tools and ERP-specific adapters.
-- Project isolation, authorization and secure execution.
+## Product 2 — Enterprise AI Intelligence Platform
 
-## Example Business Demonstrations
+Shared intelligence services for ERP and business workflows:
+
+- Specialist agents for Finance, Inventory, Procurement, Audit and Operations.
+- RAG, embeddings, pgvector and knowledge retrieval.
+- Deterministic reconciliation and discrepancy analysis.
+- Evaluation datasets, quality checks and regression testing.
+- Guardrails, human approvals, RBAC and audit events.
+
+**Status:** architecture and component prototypes; shared-core extraction and end-to-end qualification remain in progress.
+
+## Product 3 — ERP Integration & MCP Platform
+
+Controlled integration between ERP applications, shared services and AI clients:
+
+- ERP-specific adapters for Odoo and ERPNext.
+- REST APIs and service contracts.
+- MCP server and allowlisted read-only tools.
+- Identity, authorization and project-context enforcement.
+- Request tracing, auditability and failure handling.
+
+**Status:** MCP foundation and integration prototypes; complete cross-platform security and operational validation remain in progress.
+
+## Product 4 — Data Engineering & BI Platform
+
+Data processing and analytics capabilities for operational and management reporting:
+
+- SQL and Python data processing.
+- ETL/ELT design and data quality controls.
+- Reconciliation datasets and evidence lineage.
+- Snowflake, dbt and Power BI learning and integration roadmap.
+- Governed reporting across independently authorized projects.
+
+**Status:** architecture and roadmap; production-grade pipelines and BI deliverables are planned work.
+
+## Demonstration scenarios
 
 1. Trial Balance versus Stock Valuation reconciliation.
 2. Evidence-based finance discrepancy investigation.
-3. Inventory and warehouse intelligence.
-4. Procurement controls and operational analytics.
-5. Background job, queue and worker monitoring.
+3. Queue backlog, dormant jobs and worker-health monitoring.
+4. Inventory and warehouse intelligence.
+5. Procurement controls and operational analytics.
 6. Role-aware AI assistance and controlled actions.
 
-## Multi-Project Architecture
+## Multi-project architecture
 
-- Reusable application products.
-- Independent project configurations.
-- Separate databases and credentials where required.
-- Development, testing, staging and production environments.
-- Independent deployment, upgrades and monitoring.
-- Shared services with enforced project and tenant isolation.
+- Reusable products deployed to independently configured projects.
+- Separate credentials, databases and retrieval boundaries where required.
+- Development, test, staging and production environments.
+- Independent upgrades, backups, monitoring and rollback.
+- Shared services scaled according to workload, isolation and recovery requirements.
 
-## Technology Stack
+**Architectural target:** support 1,000+ independently configured ERP and AI projects. This is a design objective, not a measured or production-certified capacity claim.
 
-Python | PostgreSQL | pgvector | SQL | Odoo 20 | ERPNext 16 | Frappe | REST APIs | MCP | RAG | Docker | Git | CI/CD | Snowflake | dbt | Power BI
+## Engineering principles
 
-## Engineering Principles
+1. Extend ERP platforms through supported mechanisms; do not modify standard core code.
+2. Enforce native ERP permissions before data reaches AI services.
+3. Use deterministic business rules for financial calculations.
+4. Keep read-only behavior as the default; require approval for sensitive writes.
+5. Maintain evidence, evaluation results and audit trails.
+6. Separate implemented, tested, prototype and planned capabilities.
 
-1. Extend ERP platforms without modifying standard core code.
-2. Reuse shared services instead of duplicating implementations.
-3. Enforce authorization before exposing ERP data to AI.
-4. Use deterministic business rules for financial calculations.
-5. Require approval for sensitive financial and operational changes.
-6. Maintain evidence, evaluations and audit trails.
-7. Scale deployments independently according to project requirements.
+## Technology
 
-## Project Status
+Python | PostgreSQL | pgvector | SQL | Odoo | ERPNext | Frappe | REST APIs | MCP | RAG | Docker | GitHub Actions | Snowflake | dbt | Power BI
 
-This repository is an evolving engineering portfolio. Existing implementations, prototypes, architecture designs and planned capabilities are documented separately. Architectural targets are not claims of completed or load-tested capacity.
+## Portfolio disclaimer
 
-**Portfolio:** https://github.com/muhammadhunaid20
+All projects are simulated engineering exercises using synthetic data. No employer-owned code, confidential information or credentials are used.
