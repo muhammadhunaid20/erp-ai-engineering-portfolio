@@ -4,7 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - feature/unified-ai-erp-application
+      - main
+      - develop
     tags:
       - "ai-erp-v*"
 
@@ -34,23 +35,19 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
       - name: Run adapter tests
         run: |
           python -m pip install pytest
           python -m pytest -q tests
-
       - name: Validate Python syntax
         shell: bash
         run: |
           python - <<'PY'
           import ast
           from pathlib import Path
-
           roots = [
               Path("applications/erpnext/ai_erpnext15"),
               Path("applications/erpnext/ai_erpnext16"),
@@ -67,7 +64,6 @@ jobs:
                   ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
               print(f"{root}: syntax OK ({len(files)} Python files)")
           PY
-
       - name: Validate adapter metadata
         shell: bash
         run: |
@@ -78,7 +74,6 @@ jobs:
             test -f "${{ matrix.source }}/setup.py"
             test -f "${{ matrix.source }}/pyproject.toml"
           fi
-
       - name: Create versioned source archive
         shell: bash
         env:
@@ -91,14 +86,12 @@ jobs:
           import os
           from pathlib import Path
           from zipfile import ZIP_DEFLATED, ZipFile
-
           source = Path(os.environ["SOURCE_DIR"])
           safe_ref = os.environ["GITHUB_REF_NAME"].replace("/", "-")
           archive_name = f"{os.environ['PACKAGE_NAME']}-{safe_ref}.zip"
           output_dir = Path("dist")
           output_dir.mkdir(exist_ok=True)
           archive = output_dir / archive_name
-
           with ZipFile(archive, "w", ZIP_DEFLATED) as package:
               for path in sorted(source.rglob("*")):
                   if not path.is_file():
@@ -106,20 +99,15 @@ jobs:
                   if any(part in {"__pycache__", ".pytest_cache", ".git"} for part in path.parts):
                       continue
                   package.write(path, path.relative_to(source.parent))
-
           with ZipFile(archive) as package:
-              if package.testzip() is not None:
+              if package.testzip() is not None or not package.namelist():
                   raise SystemExit(f"Archive validation failed: {archive}")
-              if not package.namelist():
-                  raise SystemExit(f"Archive is empty: {archive}")
-
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           archive.with_suffix(archive.suffix + ".sha256").write_text(
               f"{digest}  {archive.name}\n", encoding="utf-8"
           )
           print(f"Created {archive}")
           PY
-
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.package }}
