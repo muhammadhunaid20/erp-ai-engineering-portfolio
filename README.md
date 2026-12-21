@@ -48,6 +48,11 @@ The application is designed to extend ERP platforms through supported mechanisms
 **Integration & infrastructure:** REST APIs, Docker, Linux, Git, GitHub Actions  
 **Analytics:** Power BI, DAX, Power Query; dbt and Snowflake roadmap
 
+## Start here
+
+- [Recruiter & technical reviewer guide](docs/RECRUITER-START-HERE.md)
+- [Finance and inventory reconciliation case study](docs/case-studies/finance-reconciliation.md)
+
 ## Explore the portfolio
 
 - [Four-product portfolio and architecture](PORTFOLIO.md)
