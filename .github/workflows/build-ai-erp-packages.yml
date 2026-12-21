@@ -3,6 +3,8 @@ name: Build AI ERP Application packages
 on:
   workflow_dispatch:
   push:
+    branches:
+      - feature/unified-ai-erp-application
     tags:
       - "ai-erp-v*"
 
@@ -29,6 +31,7 @@ jobs:
           - label: Odoo 20
             source: applications/odoo/ai_odoo20
             package: ai-erp-application-odoo20
+
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +64,7 @@ jobs:
           PY
 
       - name: Validate adapter metadata
+        shell: bash
         run: |
           test -f "${{ matrix.source }}/README.md"
           if [[ "${{ matrix.source }}" == *"odoo"* ]]; then
@@ -70,18 +74,22 @@ jobs:
             test -f "${{ matrix.source }}/pyproject.toml"
           fi
 
-      - name: Create installable source archive
+      - name: Create versioned source archive
         shell: bash
         run: |
+          set -euo pipefail
           mkdir -p dist
+          safe_ref="${GITHUB_REF_NAME//\//-}"
           parent="$(dirname "${{ matrix.source }}")"
           folder="$(basename "${{ matrix.source }}")"
+          archive="${{ matrix.package }}-${safe_ref}.zip"
           (
             cd "$parent"
-            zip -qr "$GITHUB_WORKSPACE/dist/${{ matrix.package }}-${GITHUB_REF_NAME}.zip" "$folder"               -x "*/__pycache__/*" "*/.pytest_cache/*" "*/.git/*"
+            zip -qr "$GITHUB_WORKSPACE/dist/$archive" "$folder" \
+              -x "*/__pycache__/*" "*/.pytest_cache/*" "*/.git/*"
           )
           cd dist
-          sha256sum *.zip > SHA256SUMS.txt
+          sha256sum "$archive" > "$archive.sha256"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -102,4 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/*.zip dist/SHA256SUMS.txt             --repo "${GITHUB_REPOSITORY}"             --title "AI ERP Application ${GITHUB_REF_NAME}"             --notes "Four ERP-version adapter source packages. Review compatibility notes and test on a non-production ERP site before installation."
+          gh release create "${GITHUB_REF_NAME}" dist/*.zip dist/*.sha256 \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "AI ERP Application ${GITHUB_REF_NAME}" \
+            --notes "Four ERP-version adapter source packages. These are native app source archives, not standalone ERP installers. Test on a non-production ERP site and verify compatibility before production use."
