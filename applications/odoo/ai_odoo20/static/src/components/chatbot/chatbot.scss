@@ -29,8 +29,10 @@
     .o_ai_odoo20_chatbot_panel {
         display: flex;
         flex-direction: column;
-        width: min(390px, calc(100vw - 32px));
-        height: min(590px, calc(100vh - 48px));
+        width: 390px;
+        max-width: calc(100vw - 32px);
+        height: 590px;
+        max-height: calc(100vh - 48px);
         overflow: hidden;
         border: 1px solid #e5e7eb;
         border-radius: 16px;
