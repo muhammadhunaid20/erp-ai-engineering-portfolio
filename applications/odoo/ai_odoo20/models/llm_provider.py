@@ -23,10 +23,13 @@ def _post_json(url, body, headers, timeout, opener):
         with opener(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode())
     except urllib.error.HTTPError as exc:
-        # Never include provider response bodies: they may contain sensitive data.
-        raise LLMError("Provider returned HTTP %s. Check the provider, model and credentials." % exc.code) from exc
+        raise LLMError(
+            "Provider returned HTTP %s. Check the provider, model and credentials." % exc.code
+        ) from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise LLMError("Could not reach the selected AI provider. Check its endpoint and network access.") from exc
+        raise LLMError(
+            "Could not reach the selected AI provider. Check its endpoint and network access."
+        ) from exc
     except (ValueError, UnicodeDecodeError) as exc:
         raise LLMError("Provider returned an invalid response.") from exc
 
@@ -43,11 +46,13 @@ class AnthropicProvider:
         self.model = model or DEFAULT_ANTHROPIC_MODEL
         self.max_tokens = max_tokens
         self.timeout = timeout
-        self.url = (base_url or self.url).rstrip("/")
-        if self.url.endswith("/v1/messages"):
-            pass
+        endpoint = (base_url or "https://api.anthropic.com").rstrip("/")
+        if endpoint.endswith("/v1/messages"):
+            self.url = endpoint
+        elif endpoint.endswith("/v1"):
+            self.url = endpoint + "/messages"
         else:
-            self.url += "/v1/messages"
+            self.url = endpoint + "/v1/messages"
         self._open = opener or urllib.request.urlopen
 
     def generate(self, prompt, system=None):
@@ -81,7 +86,8 @@ class OpenAIProvider:
             raise LLMError("OpenAI API key is not configured.")
         self.api_key = api_key
         self.model = model or DEFAULT_OPENAI_MODEL
-        self.url = base_url.rstrip("/") + "/chat/completions"
+        endpoint = (base_url or "https://api.openai.com/v1").rstrip("/")
+        self.url = endpoint if endpoint.endswith("/chat/completions") else endpoint + "/chat/completions"
         self.timeout = timeout
         self._open = opener or urllib.request.urlopen
 
@@ -97,7 +103,10 @@ class OpenAIProvider:
             self.timeout, self._open,
         )
         choices = payload.get("choices") or []
-        result = (choices[0].get("message", {}).get("content") or "").strip() if choices else ""
+        result = (
+            (choices[0].get("message", {}).get("content") or "").strip()
+            if choices else ""
+        )
         if not result:
             raise LLMError("Provider returned an empty response.")
         return result
