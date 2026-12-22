@@ -46,7 +46,7 @@
         <field name="inherit_id" ref="base.res_config_settings_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//form" position="inside">
-                <app string="AI Odoo 20" name="ai_odoo20">
+                <app string="Odoo AI 20 App" name="ai_odoo20">
                     <block title="AI Provider" name="ai_odoo20_provider_block">
                         <setting string="AI service" help="Choose the AI provider used by the assistant.">
                             <field name="ai_odoo20_provider"/>
@@ -79,7 +79,7 @@
         <field name="context">{'module': 'ai_odoo20'}</field>
     </record>
 
-    <menuitem id="menu_ai_odoo20_root" name="AI Odoo 20 App"/>
+    <menuitem id="menu_ai_odoo20_root" name="Odoo AI 20 App"/>
     <menuitem id="menu_ai_odoo20_workspace" name="AI Workspace"
               parent="menu_ai_odoo20_root" action="action_ai_odoo20_workspace"/>
     <menuitem id="menu_ai_odoo20_settings" name="AI Setup"
