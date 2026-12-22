@@ -1,7 +1,7 @@
 {
     'name': 'AI Odoo 20 App',
     'author': 'Muhammad Hunaid',
-    'version': '20.0.1.2.0',
+    'version': '20.0.1.3.0',
     'category': 'Productivity',
     'summary': 'Conversational AI assistant available throughout the Odoo backend',
     'depends': ['base', 'web'],
