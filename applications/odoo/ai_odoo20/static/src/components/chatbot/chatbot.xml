@@ -3,7 +3,7 @@
     <t t-name="ai_odoo20.Chatbot">
         <div class="o_ai_odoo20_chatbot">
             <button
-                t-if="!state.isOpen"
+                t-if="!this.state.isOpen"
                 type="button"
                 class="o_ai_odoo20_chatbot_launcher"
                 aria-label="Open AI assistant"
@@ -12,7 +12,7 @@
                 <i class="fa fa-comments" aria-hidden="true"/>
             </button>
 
-            <section t-if="state.isOpen" class="o_ai_odoo20_chatbot_panel" aria-label="AI Assistant">
+            <section t-if="this.state.isOpen" class="o_ai_odoo20_chatbot_panel" aria-label="AI Assistant">
                 <header class="o_ai_odoo20_chatbot_header">
                     <div class="o_ai_odoo20_chatbot_identity">
                         <span class="o_ai_odoo20_chatbot_avatar">
@@ -33,14 +33,14 @@
                 </header>
 
                 <div class="o_ai_odoo20_chatbot_messages" role="log" aria-live="polite">
-                    <t t-foreach="state.messages" t-as="message" t-key="message.id">
+                    <t t-foreach="this.state.messages" t-as="message" t-key="message.id">
                         <div t-att-class="'o_ai_odoo20_message o_ai_odoo20_message_' + message.role">
                             <div class="o_ai_odoo20_message_bubble">
                                 <t t-out="message.content"/>
                             </div>
                         </div>
                     </t>
-                    <div t-if="state.sending" class="o_ai_odoo20_typing">
+                    <div t-if="this.state.sending" class="o_ai_odoo20_typing">
                         <span/>
                         <span/>
                         <span/>
@@ -50,7 +50,7 @@
 
                 <form class="o_ai_odoo20_chatbot_composer" t-on-submit.prevent="sendMessage">
                     <textarea
-                        t-model="state.prompt"
+                        t-model.proxy="this.state.prompt"
                         rows="2"
                         maxlength="4000"
                         placeholder="Ask anything about your Odoo workspace…"
@@ -59,7 +59,7 @@
                     <button
                         type="submit"
                         class="o_ai_odoo20_send"
-                        t-att-disabled="state.sending || !state.prompt.trim()"
+                        t-att-disabled="this.state.sending || !this.state.prompt.trim()"
                         aria-label="Send message">
                         <i class="fa fa-paper-plane" aria-hidden="true"/>
                     </button>
