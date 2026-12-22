@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ai_odoo20.Chatbot">
+        <div class="o_ai_odoo20_chatbot">
+            <button
+                t-if="!state.isOpen"
+                type="button"
+                class="o_ai_odoo20_chatbot_launcher"
+                aria-label="Open AI assistant"
+                title="AI Assistant"
+                t-on-click="toggleChat">
+                <i class="fa fa-comments" aria-hidden="true"/>
+            </button>
+
+            <section t-if="state.isOpen" class="o_ai_odoo20_chatbot_panel" aria-label="AI Assistant">
+                <header class="o_ai_odoo20_chatbot_header">
+                    <div class="o_ai_odoo20_chatbot_identity">
+                        <span class="o_ai_odoo20_chatbot_avatar">
+                            <i class="fa fa-sparkles" aria-hidden="true"/>
+                        </span>
+                        <div>
+                            <strong>AI Assistant</strong>
+                            <small>Odoo workspace assistant</small>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        class="o_ai_odoo20_chatbot_close"
+                        aria-label="Close AI assistant"
+                        t-on-click="toggleChat">
+                        <i class="fa fa-times" aria-hidden="true"/>
+                    </button>
+                </header>
+
+                <div class="o_ai_odoo20_chatbot_messages" role="log" aria-live="polite">
+                    <t t-foreach="state.messages" t-as="message" t-key="message.id">
+                        <div t-att-class="'o_ai_odoo20_message o_ai_odoo20_message_' + message.role">
+                            <div class="o_ai_odoo20_message_bubble">
+                                <t t-out="message.content"/>
+                            </div>
+                        </div>
+                    </t>
+                    <div t-if="state.sending" class="o_ai_odoo20_typing">
+                        <span/>
+                        <span/>
+                        <span/>
+                        <small>Thinking…</small>
+                    </div>
+                </div>
+
+                <form class="o_ai_odoo20_chatbot_composer" t-on-submit.prevent="sendMessage">
+                    <textarea
+                        t-model="state.prompt"
+                        rows="2"
+                        maxlength="4000"
+                        placeholder="Ask anything about your Odoo workspace…"
+                        aria-label="Message the AI assistant"
+                        t-on-keydown="onKeydown"/>
+                    <button
+                        type="submit"
+                        class="o_ai_odoo20_send"
+                        t-att-disabled="state.sending || !state.prompt.trim()"
+                        aria-label="Send message">
+                        <i class="fa fa-paper-plane" aria-hidden="true"/>
+                    </button>
+                </form>
+                <footer class="o_ai_odoo20_chatbot_footer">
+                    AI answers depend on your Odoo access rights. Verify important results.
+                </footer>
+            </section>
+        </div>
+    </t>
+</templates>
