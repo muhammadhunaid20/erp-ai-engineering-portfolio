@@ -8,7 +8,7 @@
                 class="o_ai_odoo20_chatbot_launcher"
                 aria-label="Open AI assistant"
                 title="AI Assistant"
-                t-on-click="toggleChat">
+                t-on-click="() => this.toggleChat()">
                 <i class="fa fa-comments" aria-hidden="true"/>
             </button>
 
@@ -27,7 +27,7 @@
                         type="button"
                         class="o_ai_odoo20_chatbot_close"
                         aria-label="Close AI assistant"
-                        t-on-click="toggleChat">
+                        t-on-click="() => this.toggleChat()">
                         <i class="fa fa-times" aria-hidden="true"/>
                     </button>
                 </header>
@@ -48,14 +48,14 @@
                     </div>
                 </div>
 
-                <form class="o_ai_odoo20_chatbot_composer" t-on-submit.prevent="sendMessage">
+                <form class="o_ai_odoo20_chatbot_composer" t-on-submit.prevent="() => this.sendMessage()">
                     <textarea
                         t-model.proxy="this.state.prompt"
                         rows="2"
                         maxlength="4000"
                         placeholder="Ask anything about your Odoo workspace…"
                         aria-label="Message the AI assistant"
-                        t-on-keydown="onKeydown"/>
+                        t-on-keydown="(ev) => this.onKeydown(ev)"/>
                     <button
                         type="submit"
                         class="o_ai_odoo20_send"
