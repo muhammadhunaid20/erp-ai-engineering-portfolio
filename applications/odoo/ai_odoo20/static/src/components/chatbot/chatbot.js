@@ -1,4 +1,4 @@
-import { Component, useState } from "@odoo/owl";
+import { Component, proxy } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 
@@ -8,7 +8,7 @@ export class AIOdoo20Chatbot extends Component {
     static template = "ai_odoo20.Chatbot";
 
     setup() {
-        this.state = useState({
+        this.state = proxy({
             isOpen: false,
             prompt: "",
             sending: false,
