@@ -20,8 +20,7 @@
                             string="Generate Response" class="oe_highlight"
                             invisible="state == 'completed'"/>
                     <button name="action_reset_draft" type="object"
-                            string="Reset to Draft"
-                            invisible="state == 'draft'"/>
+                            string="Reset to Draft" invisible="state == 'draft'"/>
                 </header>
                 <sheet>
                     <group>
@@ -41,9 +40,49 @@
         <field name="view_mode">list,form</field>
     </record>
 
+    <record id="view_ai_odoo20_settings" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.ai.odoo20</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app string="AI Odoo 20" name="ai_odoo20">
+                    <block title="AI Provider" name="ai_odoo20_provider_block">
+                        <setting string="AI service" help="Choose the AI provider used by the assistant.">
+                            <field name="ai_odoo20_provider"/>
+                        </setting>
+                        <setting string="Model" help="Enter the exact model identifier available from your provider.">
+                            <field name="ai_odoo20_model" placeholder="qwen2.5:1.5b"/>
+                        </setting>
+                        <setting string="Service endpoint" help="Ollama URL or a compatible provider API base URL.">
+                            <field name="ai_odoo20_endpoint" placeholder="http://ollama:11434"/>
+                        </setting>
+                        <setting string="API key" help="Required for OpenAI and Anthropic. Stored in Odoo configuration and restricted to system administrators.">
+                            <field name="ai_odoo20_api_key" password="True" placeholder="Enter provider API key"/>
+                        </setting>
+                        <setting string="Test connection" help="Sends a short test prompt to verify the endpoint, credentials and selected model.">
+                            <button name="action_ai_odoo20_test_connection"
+                                    type="object" string="Test Connection"
+                                    class="btn-primary"/>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_ai_odoo20_settings" model="ir.actions.act_window">
+        <field name="name">AI Setup</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">inline</field>
+        <field name="context">{'module': 'ai_odoo20'}</field>
+    </record>
+
     <menuitem id="menu_ai_odoo20_root" name="AI Odoo 20 App"/>
-    <menuitem id="menu_ai_odoo20_workspace"
-              name="AI Workspace"
-              parent="menu_ai_odoo20_root"
-              action="action_ai_odoo20_workspace"/>
+    <menuitem id="menu_ai_odoo20_workspace" name="AI Workspace"
+              parent="menu_ai_odoo20_root" action="action_ai_odoo20_workspace"/>
+    <menuitem id="menu_ai_odoo20_settings" name="AI Setup"
+              parent="menu_ai_odoo20_root" action="action_ai_odoo20_settings"
+              groups="base.group_system"/>
 </odoo>
