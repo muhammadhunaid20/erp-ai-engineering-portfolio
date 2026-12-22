@@ -5,7 +5,7 @@ An Odoo 20 Community-compatible addon providing an AI workspace and a global con
 ## Installation
 
 1. Use a test Odoo 20 database.
-2. Place the \`ai_odoo20\` directory in an Odoo addons path.
+2. Place the `ai_odoo20` directory in an Odoo addons path.
 3. Restart Odoo and update the Apps list.
 4. Install or upgrade **AI Odoo 20 App**.
 
@@ -21,7 +21,7 @@ An Odoo 20 Community-compatible addon providing an AI workspace and a global con
 
 ## Provider configuration
 
-The default provider is Ollama, using model \`qwen2.5:1.5b\` and URL \`http://ollama:11434\`. An Ollama service must be reachable at that address, or configure the provider environment variables. Anthropic requires an API key and a supported model configuration.
+The default provider is Ollama, using model `qwen2.5:1.5b` and URL `http://ollama:11434`. An Ollama service must be reachable at that address, or configure the provider environment variables. Anthropic requires an API key and a supported model configuration.
 
 The chatbot interface can load without a configured provider, but sending a prompt will return a provider configuration or connectivity error until a provider is available.
 
