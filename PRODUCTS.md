@@ -1,42 +1,35 @@
-# Product Catalogue
+# AI ERP Products
 
-The portfolio is organized into four reusable engineering products. Product 1 currently has four native ERP adapter packages. Products 2–4 describe shared platform capabilities and their implementation roadmaps.
+The repository contains exactly four independent AI ERP applications. Each adapter targets a specific ERP major version and is maintained and validated separately.
 
-## Product 1 — AI ERP Application
+| Product | ERP version | Framework / edition | Source |
+|---|---|---|---|
+| **AI App Odoo 19** | Odoo 19 | Community / Enterprise compatibility to be validated | [applications/odoo/ai_odoo19](applications/odoo/ai_odoo19/) |
+| **AI App Odoo 20** | Odoo 20 | Community implementation; Enterprise compatibility to be validated | [applications/odoo/ai_odoo20](applications/odoo/ai_odoo20/) |
+| **AI App ERPNext v15** | ERPNext 15 | Frappe Framework 15 | [applications/erpnext/ai_erpnext15](applications/erpnext/ai_erpnext15/) |
+| **AI App ERPNext v16** | ERPNext 16 | Frappe Framework 16 | [applications/erpnext/ai_erpnext16](applications/erpnext/ai_erpnext16/) |
 
-One reusable AI application distributed through four independently installable ERP adapters.
+## Shared product direction
 
-| Package | Supported ERP | Edition |
-|---|---|---|
-| AI ERP Application — ERPNext 15 adapter | ERPNext 15 | Frappe |
-| AI ERP Application — ERPNext 16 adapter | ERPNext 16 | Frappe |
-| AI ERP Application — Odoo 19 adapter | Odoo 19 | Community / Enterprise |
-| AI ERP Application — Odoo 20 adapter | Odoo 20 | Community / Enterprise |
+The four applications are intended to provide a consistent AI assistant experience while using native framework integrations:
 
-The four packages share one product identity and target shared AI services while preserving native ERP integration, permissions, lifecycle hooks and migrations.
+- AI provider configuration and connection testing.
+- Floating assistant available from ERP screens.
+- Current screen and document context.
+- Permission-aware business record retrieval.
+- Knowledge assistant and retrieval-augmented generation (RAG).
+- Model Context Protocol (MCP) integration.
+- Guardrails, audit events, and evaluation workflows.
 
-**Current maturity:** ERPNext 15/16 have documented local installation and API checks. Odoo 19/20 have automated provider, manifest, ACL and owner-rule checks, but still require live runtime installation and feature validation.
+**Important:** Shared direction does not mean feature parity is already complete. See [PRODUCT-STATUS.md](PRODUCT-STATUS.md) and each application's README for implemented behavior and known gaps.
 
-See [AI ERP Application architecture and packaging](products/ai-erp-application/README.md).
+## Installation model
 
-## Product 2 — Enterprise AI Intelligence Platform
+Each application is installed into an existing compatible ERP environment. It does not replace the ERP platform, database, authentication, accounting, inventory, or business workflows. Provider infrastructure (for example, an Ollama server and model) is deployed and managed separately unless a future installer explicitly documents otherwise.
 
-Shared AI services for specialist agents, RAG, pgvector, deterministic business analysis, evaluations, guardrails, RBAC and audit.
+## Compatibility policy
 
-**Current maturity:** architecture and component prototypes; shared-core extraction and end-to-end qualification remain in progress.
-
-## Product 3 — ERP Integration & MCP Platform
-
-ERP adapters, REST APIs, controlled MCP tools, identity and authorization enforcement, project context and auditability.
-
-**Current maturity:** MCP foundation and integration prototypes; full cross-platform security and operational validation remain in progress.
-
-## Product 4 — Data Engineering & BI Platform
-
-SQL, Python, ETL/ELT, data quality, reconciliation datasets, evidence lineage and BI integrations including Snowflake, dbt and Power BI.
-
-**Current maturity:** architecture and roadmap; production-grade pipelines and BI deliverables remain planned work.
-
-## Product qualification
-
-These products are an evolving engineering portfolio. A package build or syntax test does not prove clean installation, upgrade safety, permission correctness, production readiness or scale. Each capability must be validated on its target platform and tracked as planned, prototype, implemented or tested.
+- Install only the adapter matching the ERP major version.
+- Verify the exact ERP/framework release and dependencies before deployment.
+- Test installation, upgrade, uninstall, permissions, and provider failures on a disposable environment.
+- Treat alpha and beta versions as development software, not production-certified releases.
