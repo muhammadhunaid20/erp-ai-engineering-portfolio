@@ -9,7 +9,7 @@ This repository contains four independent, version-specific AI applications:
 | Product | ERP framework | Application path | Current status |
 |---|---|---|---|
 | **AI App Odoo 19** | Odoo 19 | [ai_odoo19](applications/odoo/ai_odoo19/) | Alpha foundation; static checks only |
-| **AI App Odoo 20** | Odoo 20 | [ai_odoo20](applications/odoo/ai_odoo20/) | Development beta; chatbot and provider setup tested |
+| **AI App Odoo 20** | Odoo 20 | [ai_odoo20](applications/odoo/ai_odoo20/) | Workspace/provider foundation; latest chatbot/setup integration remains on develop |
 | **AI App ERPNext v15** | ERPNext / Frappe 15 | [ai_erpnext15](applications/erpnext/ai_erpnext15/) | Alpha; basic app and API checks |
 | **AI App ERPNext v16** | ERPNext / Frappe 16 | [ai_erpnext16](applications/erpnext/ai_erpnext16/) | Alpha; local Ollama chat tested |
 
