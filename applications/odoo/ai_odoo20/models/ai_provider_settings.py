@@ -1,11 +1,13 @@
 """Guided, administrator-only AI provider setup."""
 from odoo import _, api, fields, models
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 
 from .llm_provider import (
     DEFAULT_ANTHROPIC_MODEL,
+    DEFAULT_TIMEOUT,
     DEFAULT_OPENAI_MODEL,
     DEFAULT_OLLAMA_MODEL,
+    DEFAULT_OLLAMA_URL,
     LLMError,
     get_provider,
 )
@@ -16,22 +18,23 @@ class AIOdoo20Settings(models.TransientModel):
 
     ai_odoo20_provider = fields.Selection(
         [
+            ("unconfigured", "Not configured"),
             ("ollama", "Ollama (local / on-premises)"),
             ("openai", "OpenAI"),
             ("anthropic", "Anthropic"),
         ],
         string="AI provider",
-        default="ollama",
+        default="unconfigured",
         config_parameter="ai_odoo20.llm_provider",
     )
     ai_odoo20_model = fields.Char(
         string="Model",
-        default=DEFAULT_OLLAMA_MODEL,
+        default="",
         config_parameter="ai_odoo20.model",
     )
     ai_odoo20_endpoint = fields.Char(
         string="Service endpoint",
-        default="http://ollama:11434",
+        default="",
         config_parameter="ai_odoo20.base_url",
         help="Enter the service URL reachable from the Odoo server. Ollama uses its base URL; cloud providers use their API base URL.",
     )
@@ -39,37 +42,49 @@ class AIOdoo20Settings(models.TransientModel):
         string="API key",
         config_parameter="ai_odoo20.api_key",
     )
+    ai_odoo20_timeout = fields.Integer(
+        string="Request timeout (seconds)",
+        default=DEFAULT_TIMEOUT,
+        config_parameter="ai_odoo20.timeout",
+        help="Maximum time to wait for the provider response. Use a value from 1 to 300 seconds.",
+    )
 
     @api.onchange("ai_odoo20_provider")
     def _onchange_ai_odoo20_provider(self):
         defaults = {
-            "ollama": (DEFAULT_OLLAMA_MODEL, "http://ollama:11434"),
+            "unconfigured": ("", ""),
+            "ollama": (DEFAULT_OLLAMA_MODEL, DEFAULT_OLLAMA_URL),
             "openai": (DEFAULT_OPENAI_MODEL, "https://api.openai.com/v1"),
             "anthropic": (DEFAULT_ANTHROPIC_MODEL, "https://api.anthropic.com"),
         }
-        model, endpoint = defaults.get(
-            self.ai_odoo20_provider, defaults["ollama"]
-        )
+        model, endpoint = defaults.get(self.ai_odoo20_provider, defaults["unconfigured"])
         self.ai_odoo20_model = model
         self.ai_odoo20_endpoint = endpoint
 
     def action_ai_odoo20_test_connection(self):
         self.ensure_one()
-        provider_name = self.ai_odoo20_provider or "ollama"
+        if not self.env.user.has_group("base.group_system"):
+            raise AccessError(_("Only Odoo system administrators can test or save AI provider settings."))
+        provider_name = self.ai_odoo20_provider
         model = (self.ai_odoo20_model or "").strip()
         endpoint = (self.ai_odoo20_endpoint or "").strip()
         api_key = self.ai_odoo20_api_key or ""
 
+        if not provider_name or provider_name == "unconfigured":
+            raise UserError(_("Select an AI provider before testing the connection."))
         if not model:
             raise UserError(_("Enter the model name before testing the connection."))
         if not endpoint:
             raise UserError(_("Enter the service endpoint before testing the connection."))
         if provider_name in ("openai", "anthropic") and not api_key:
             raise UserError(_("Enter the API key for the selected cloud provider."))
+        if not 1 <= self.ai_odoo20_timeout <= 300:
+            raise UserError(_("Set the request timeout to a value from 1 to 300 seconds."))
 
         try:
             provider = get_provider(
-                provider_name, api_key, model, base_url=endpoint
+                provider_name, api_key, model,
+                base_url=endpoint, timeout=self.ai_odoo20_timeout,
             )
             answer = provider.generate(
                 "Reply with exactly: AI connection successful.",
