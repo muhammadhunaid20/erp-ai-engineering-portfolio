@@ -7,7 +7,7 @@ This page distinguishes checked implementation evidence from the longer-term pro
 | Product | Confirmed implementation / test evidence | Not yet established |
 |---|---|---|
 | AI App Odoo 19 | Addon foundation, workspace menu/list/form; static Python/manifest/XML checks | Runtime install, live provider inference, provider setup UI, global chatbot, RAG, MCP, production authorization |
-| AI App Odoo 20 | AI workspace, AI Setup for administrators, Ollama/OpenAI/Anthropic provider adapters, real inference connection test, chatbot endpoint and UI | Full feature parity with roadmap, persistent chat history, streaming, complete RAG/MCP, comprehensive multi-company isolation, production certification |
+| AI App Odoo 20 | Workspace foundation, Ollama/Anthropic provider abstraction, keyword-routed ORM retrieval with allowlisted fields, current-user access checks and owner record rules | Guided provider setup UI, floating chatbot UI/controller, OpenAI adapter, persistent chat history, streaming, complete RAG/MCP, comprehensive multi-company isolation, production certification; newer chatbot/setup work is on develop, not main |
 | AI App ERPNext v15 | Frappe app foundation, AI Workspace, Desk assistant assets, Ollama-compatible chat API, guest rejection and current-document permission check; README reports basic install/API checks | Provider setup UI and multi-provider support, live LLM verification, RAG, MCP, audit/evaluation suite, complete permission matrix and production validation |
 | AI App ERPNext v16 | Frappe app foundation, AI Workspace, Desk assistant assets, Ollama-compatible chat API; README reports a local Ollama chat test | Provider setup UI and multi-provider support, clean-install/upgrade validation, full permission matrix, RAG, MCP, audit/evaluation suite and production validation |
 
@@ -19,7 +19,7 @@ The current implementation is an early workspace foundation. The README records 
 
 ### AI App Odoo 20
 
-The current development beta includes an administrator-facing provider setup screen and a chatbot. The provider test performs a real inference request. Provider configuration parameters are not an encrypted secrets vault. Chat history is held in browser state, responses are non-streaming, and current ERP context retrieval is limited to allowlisted models/fields. RAG, MCP, advanced monitoring, provider fallback, and comprehensive multi-company isolation remain unimplemented or unvalidated.
+The code currently on main includes an AI workspace, Ollama/Anthropic provider abstraction, and keyword-routed ERP retrieval through the current user's ORM environment with an allowlist of models and fields. The newer administrator-facing provider setup screen, OpenAI adapter, chatbot controller, and floating chatbot assets are present on develop but have not yet been integrated into main. RAG, MCP, advanced monitoring, provider fallback, persistent chat history, and comprehensive multi-company isolation remain unimplemented or unvalidated.
 
 ### AI App ERPNext v15
 
