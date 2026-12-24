@@ -1,47 +1,49 @@
-# ERP AI Engineering Lab
+# ERP AI Engineering Portfolio
 
-Personal enterprise engineering portfolio for ERP platforms,
-custom applications, AI engineering, infrastructure and security.
+A technical portfolio of ERP platform extensions, AI-assisted workflows, integration patterns, and infrastructure experiments.
 
-## Platforms
-- Odoo 19 and 20: standard and custom applications
-- ERPNext: standard and custom applications
+## AI ERP product family
 
-## Architecture
-- Isolated projects and databases
-- Docker and Kubernetes
-- APIs and MCP servers
-- AI agents and RAG
-- Embeddings and vector databases
-- Guardrails and evaluations
-- RBAC, audit logs and security
-- CI/CD, backups and monitoring
+This repository contains four independent, version-specific AI applications:
 
-## Engineering principles
-- Modular architecture
-- Project isolation
-- Version-controlled development
-- Automated testing and deployment
-- Security by design
-- Documented operations
+| Product | ERP framework | Application path | Current status |
+|---|---|---|---|
+| **AI App Odoo 19** | Odoo 19 | [ai_odoo19](applications/odoo/ai_odoo19/) | Alpha foundation; static checks only |
+| **AI App Odoo 20** | Odoo 20 | [ai_odoo20](applications/odoo/ai_odoo20/) | Development beta; chatbot and provider setup tested |
+| **AI App ERPNext v15** | ERPNext / Frappe 15 | [ai_erpnext15](applications/erpnext/ai_erpnext15/) | Alpha; basic app and API checks |
+| **AI App ERPNext v16** | ERPNext / Frappe 16 | [ai_erpnext16](applications/erpnext/ai_erpnext16/) | Alpha; local Ollama chat tested |
 
-## Portfolio disclaimer
-All projects are simulated engineering exercises using synthetic data.
-No employer-owned code, confidential information or credentials are used.
+See [PRODUCTS.md](PRODUCTS.md) for the product matrix and [PRODUCT-STATUS.md](PRODUCT-STATUS.md) for implementation boundaries and validation status.
 
-## Engineering Portfolio
+## Product design principles
 
-Explore the [complete portfolio](PORTFOLIO.md) and [scalable ERP & AI architecture](docs/architecture/SCALABLE-ERP-AI-PLATFORM.md).
+- Four separate installable applications, each targeting its stated ERP major version.
+- Native integration with Odoo or Frappe rather than replacing the ERP framework.
+- Provider configuration and inference performed on the server side.
+- ERP record access must respect the current authenticated user's permissions.
+- No AI-generated business transaction is executed automatically.
+- Version compatibility and security behavior must be tested independently.
 
+## Current capability direction
 
-## Engineering Architecture
+The product family is being developed toward configurable AI providers, a floating ERP assistant, current-screen context, permission-aware retrieval, knowledge assistance, RAG, MCP integrations, auditability, and evaluation/guardrail workflows. These are target capabilities, not a claim that every feature is implemented in all four applications.
 
-- [Portfolio](PORTFOLIO.md)
-- [1,000+ Project Scaling Architecture](docs/architecture/1000-PROJECT-SCALING.md)
-- [Technology Decisions](docs/architecture/TECHNOLOGY-DECISIONS.md)
-- [Odoo 20 Extensions](platforms/odoo-20/README.md)
-- [ERPNext 16 Extensions](platforms/erpnext-16/README.md)
-- [Shared AI Platform](ai-platform/README.md)
-- [MCP Platform](mcp-platform/README.md)
-- [Security and Governance](security/README.md)
-- [Data Engineering and BI](data-platform/README.md)
+## Repository areas
+
+- `applications/odoo/` — Odoo 19 and Odoo 20 addons.
+- `applications/erpnext/` — ERPNext 15 and ERPNext 16 Frappe apps.
+- `docs/` — architecture, engineering decisions, and implementation notes.
+- `tests/` — shared or integration-level test material where applicable.
+
+## Development and validation
+
+Use a dedicated test database/site for installation and upgrade checks. Review the README inside the target application before installing it. Do not deploy alpha or beta software to production without a separate security, permissions, backup, and recovery review.
+
+All examples should use synthetic data. Do not commit credentials, API keys, production data, private configuration files, or environment-specific secrets.
+
+## Portfolio documentation
+
+- [Four AI ERP products](PRODUCTS.md)
+- [Product implementation status](PRODUCT-STATUS.md)
+- [Portfolio overview](PORTFOLIO.md)
+- [Scalable ERP and AI architecture](docs/architecture/SCALABLE-ERP-AI-PLATFORM.md)
