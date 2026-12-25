@@ -4,7 +4,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-MODULE_PATH = Path(__file__).parents[1] / "mcp-platform" / "knowledge.py"
+MODULE_PATH = Path(__file__).parents[1] / "ai-platform" / "mcp" / "knowledge.py"
 SPEC = importlib.util.spec_from_file_location("rag_knowledge", MODULE_PATH)
 rag = importlib.util.module_from_spec(SPEC)
 sys.modules[SPEC.name] = rag

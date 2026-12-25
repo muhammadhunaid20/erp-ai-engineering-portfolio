@@ -13,5 +13,5 @@ jobs:
           python-version: "3.12"
       - run: pip install pytest
       - run: pytest -q tests
-      - run: docker compose -f infrastructure/templates/odoo/docker-compose.yml config -q --no-interpolate
-      - run: docker build -t mcp-platform ./mcp-platform
+      - run: docker compose -f deployment/templates/odoo/compose.yaml config -q --no-interpolate
+      - run: docker build -t mcp-platform ./ai-platform/mcp
