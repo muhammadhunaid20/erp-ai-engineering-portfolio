@@ -2,6 +2,7 @@
 """Fast, dependency-free checks for repository portability contracts."""
 from pathlib import Path
 import ast
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -14,6 +15,7 @@ REQUIRED = [
     "ai-platform/mcp/Dockerfile",
     "ai-platform/mcp/.dockerignore",
     "ai-platform/mcp/requirements.txt",
+    "ai-platform/mcp/requirements.lock",
     "ai-platform/mcp/migrations/001_knowledge_and_audit.sql",
     "deployment/ai-services.compose.yaml",
     "deployment/start-ai-services.sh",
@@ -46,14 +48,32 @@ for path in ROOT.rglob("*.xml"):
     except Exception as exc:
         errors.append(f"Invalid XML {path.relative_to(ROOT)}: {exc}")
 
-# The MCP image must not run as root or receive workstation secrets/caches.
 dockerfile = ROOT / "ai-platform/mcp/Dockerfile"
 if dockerfile.exists():
     docker_text = dockerfile.read_text(encoding="utf-8")
+    if "COPY requirements.lock ." not in docker_text:
+        errors.append("MCP Dockerfile must copy requirements.lock.")
+    if "--require-hashes -r requirements.lock" not in docker_text:
+        errors.append("MCP Dockerfile must install dependencies with --require-hashes.")
     if "USER app" not in docker_text:
         errors.append("MCP Dockerfile must switch to the unprivileged 'app' user.")
     if "COPY --chown=app:app server.py knowledge.py ./" not in docker_text:
         errors.append("MCP application files must be owned by the unprivileged app user.")
+
+lockfile = ROOT / "ai-platform/mcp/requirements.lock"
+if lockfile.exists():
+    lock_text = lockfile.read_text(encoding="utf-8")
+    pin_lines = []
+    for line in lock_text.splitlines():
+        if line.startswith("#") or "==" not in line:
+            continue
+        package, version = line.split("==", 1)
+        if package.strip() and version.strip().rstrip("\\").strip():
+            pin_lines.append(line)
+    if not pin_lines or "--hash=sha256:" not in lock_text:
+        errors.append("MCP lockfile must contain exact package pins and SHA-256 hashes.")
+    if re.search(r"(?m)^[A-Za-z0-9_.-]+>=", lock_text):
+        errors.append("MCP lockfile contains an unpinned lower-bound dependency.")
 
 dockerignore = ROOT / "ai-platform/mcp/.dockerignore"
 if dockerignore.exists():
@@ -71,15 +91,15 @@ active_docs = [
 ]
 for path in active_docs:
     if path.exists():
-        text = path.read_text(encoding="utf-8")
+        doc_text = path.read_text(encoding="utf-8")
         for stale in STALE:
-            if stale in text:
+            if stale in doc_text:
                 errors.append(f"Stale path reference in {path.relative_to(ROOT)}: {stale}")
 
 if errors:
     print("PORTABILITY CHECK FAILED")
-    print("\n".join(f"- {e}" for e in errors))
+    print("\n".join(f"- {error}" for error in errors))
     sys.exit(1)
 
-print(f"PORTABILITY CHECK PASSED: {len(REQUIRED)} required paths, Odoo manifests, XML files, MCP image hardening and active documentation checked.")
+print(f"PORTABILITY CHECK PASSED: {len(REQUIRED)} required paths, Odoo manifests, XML files, MCP hash lock, image hardening and active documentation checked.")
 print("This is a static repository check; it does not certify runtime compatibility with an ERP installation.")

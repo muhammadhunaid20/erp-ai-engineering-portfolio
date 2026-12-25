@@ -3,24 +3,27 @@ PYTHON ?= python3
 VENV ?= .venv
 COMPOSE ?= docker compose
 AI_COMPOSE = deployment/ai-services.compose.yaml
+MCP_LOCK = ai-platform/mcp/requirements.lock
 
-.PHONY: help venv install test check-python check-ai-config bootstrap-ai ai-status ai-logs
+.PHONY: help venv install test check-python check-mcp-lock check-ai-config bootstrap-ai ai-status ai-logs
 
 help:
-> @printf '%s\n' 'Targets: venv install test check-python check-ai-config bootstrap-ai ai-status ai-logs'
+> @printf '%s\n' 'Targets: venv install test check-python check-mcp-lock check-ai-config bootstrap-ai ai-status ai-logs'
 
 venv:
 > $(PYTHON) -m venv $(VENV)
 
 install: venv
-> $(VENV)/bin/python -m pip install --upgrade pip
-> $(VENV)/bin/python -m pip install -r requirements-dev.txt
+> $(VENV)/bin/python -m pip install --disable-pip-version-check -r requirements-dev.txt
 
 test: install
 > $(VENV)/bin/python -m pytest
 
 check-python:
 > $(PYTHON) scripts/validate_portability.py
+
+check-mcp-lock:
+> $(PYTHON) -m pip install --dry-run --require-hashes -r $(MCP_LOCK)
 
 check-ai-config:
 > $(COMPOSE) -f $(AI_COMPOSE) config -q
