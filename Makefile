@@ -29,7 +29,7 @@ check-ai-config:
 > $(COMPOSE) -f $(AI_COMPOSE) config -q
 
 test-odoo-runtime:
-> ./scripts/test_odoo_runtime.sh
+> bash ./scripts/test_odoo_runtime.sh
 
 bootstrap-ai:
 > ./deployment/start-ai-services.sh
