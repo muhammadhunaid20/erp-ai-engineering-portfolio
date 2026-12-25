@@ -58,4 +58,8 @@ From an attached backend container, verify that `http://ollama:11434/api/tags` i
 
 ## Reproducibility boundaries
 
-The Compose file pins the Ollama image to a release tag, while model tags identify the model versions requested from Ollama. For strict archival reproducibility, record the resolved image digest and model manifest digest used by a release. Docker volumes and model weights are machine-local runtime artifacts and are intentionally not copied through Git.
+The default Ollama image reference is `ollama/ollama:latest`, which is mutable and is chosen for convenient development setup, not immutable reproduction. Set `OLLAMA_IMAGE` in the deployment environment to a verified version tag or, preferably for a release, an immutable digest such as `ollama/ollama@sha256:<verified-digest>`. Do not copy an example digest: resolve and record the digest actually tested on the target architecture.
+
+The optional Odoo integration Compose file also uses compatibility tags (`odoo:20.0` and `pgvector/pgvector:pg16`), not immutable image digests. For a release test, record the resolved image digests and platform architecture. Dependabot monitors declared Docker image references and GitHub Actions/Python dependencies; review updates and run CI before merging.
+
+Model tags identify the model versions requested from Ollama but are not, by themselves, a cryptographic pin. For strict archival reproducibility, record the resolved model manifest digest, model configuration and embedding dimensions used by a release. Docker volumes and model weights are machine-local runtime artifacts and are intentionally not copied through Git.
