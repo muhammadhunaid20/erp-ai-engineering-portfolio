@@ -6,62 +6,61 @@ A practical engineering portfolio demonstrating the design, development, integra
 
 | Domain | Scope |
 |---|---|
-| AI Applications & Enterprise Software | ERP integrations, AI assistants, business applications and reusable components |
+| AI Applications & Enterprise Software | ERP adapters, AI assistants, business applications and reusable components |
 | AI Platform Engineering | LLM providers, RAG, embeddings, vector databases, MCP, agents and evaluations |
 | Platform & DevOps Engineering | Docker, CI/CD, automation, testing and release management |
 | Infrastructure & Cloud Engineering | Linux, networking, databases, containers, cloud and infrastructure automation |
 | Security & Reliability Engineering | RBAC, access control, guardrails, audit, monitoring, backup and recovery |
 
-## Applications
-
-The AI ERP application family currently includes:
+## AI ERP Adapters
 
 - **AI ERPNext 15**
 - **AI ERPNext 16**
 - **AI Odoo 19**
 - **AI Odoo 20**
 
-These are version-specific integrations for existing ERP installations. They are not replacements for the underlying ERP platforms.
+These are version-specific addons for an already-installed and supported ERP environment. This repository does **not** distribute ERP platform source code, install a standard ERP for you, replace an existing ERP, or migrate your ERP database.
 
-Additional applications and reusable components are maintained under `applications/`.
+Install only the adapter matching the major version of your existing ERP. The ERP platform, database, authentication, accounting, inventory and business workflows remain under the existing installation's control.
 
 ## Repository Structure
 
 ```text
-applications/          Enterprise applications and ERP integrations
+applications/          Enterprise applications and ERP adapters
 ai-platform/           Shared AI capabilities and services
 platform-devops/       CI/CD, Docker and automation
 infrastructure-cloud/  Infrastructure and deployment foundations
 security-reliability/  Security, monitoring and reliability
-deployment/            Deployment configurations and templates
-tests/                 Automated and compatibility tests
-scripts/               Setup, diagnostics and maintenance scripts
+deployment/            Optional shared AI-service deployment
+tests/                 Automated repository tests
+scripts/               Setup, diagnostics and validation
 docs/                  Architecture, installation and operations guides
 .github/workflows/     GitHub automation
-## Engineering Principles
+```
 
-- Portable and reproducible deployments.
-- Reusable components instead of unnecessary duplication.
-- Compatibility with existing enterprise platforms.
-- Explicit configuration and environment-based secrets.
-- Least-privilege access and permission-aware AI operations.
-- Automated testing and documented operational procedures.
+## Portability model
+
+- ERP adapters are installed into existing ERP environments; no standard ERP stack is bundled as a prerequisite.
+- Shared AI services are independently deployable and reusable.
+- Configuration is externalized through documented environment variables and site settings.
+- Secrets, database contents, filestores and model weights are not committed to Git.
+- Each ERP major version has its own compatibility and installation instructions.
+- Automated checks validate repository contracts; runtime compatibility must additionally be tested against the exact ERP release.
 
 ## Getting Started
 
-1. Review application-specific README files under `applications/`.
-2. Review deployment instructions under `deployment/`.
-3. Use `.env.example` files as configuration templates.
-4. Keep credentials and private environment files out of version control.
-5. Follow documented setup and testing procedures.
+1. Review the relevant adapter README under `applications/`.
+2. Confirm the exact ERP major version and its supported framework/runtime version.
+3. Install the adapter into the existing ERP's addon/app path using the documented method.
+4. Configure an AI provider reachable from the ERP backend.
+5. Deploy shared AI services only if your chosen features require them.
+6. Run the repository validation and adapter-specific tests before production use.
 
-## Documentation
-
-See `docs/` for architecture, installation, deployment, security and operations documentation.
+For repository setup and validation, see [Portability and Reproducibility](docs/PORTABILITY-AND-REPRODUCIBILITY.md).
 
 ## Status
 
-This portfolio is an evolving engineering workspace. Components may have different implementation and testing maturity. Refer to their documentation and test results before production use.
+This portfolio is an evolving engineering workspace. Components have different implementation and testing maturity. Refer to [PRODUCT-STATUS.md](PRODUCT-STATUS.md) and each component's README for verified behavior and known gaps. No component should be considered production-certified solely because CI passes.
 
 ## License
 
