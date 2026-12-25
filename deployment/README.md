@@ -1,7 +1,6 @@
-# Shared AI ERP development infrastructure
+# Portable AI infrastructure and application deployment
 
-This repository uses one shared Ollama service for Odoo 20, ERPNext 15,
-ERPNext 16, and the MCP platform.
+This repository delivers custom AI applications, adapters and shared AI engineering services. It does not provision standard ERP distributions. ERP adapters target compatible, already-existing host installations. The optional Odoo Compose stack is a disposable integration-test host.
 
 ## Requirements
 
@@ -62,7 +61,7 @@ Do not create another Ollama container for either ERPNext version.
 
 ## 5. MCP platform
 
-Copy mcp-platform/.env.example to mcp-platform/.env and configure credentials.
+Copy ai-platform/mcp/.env.example to ai-platform/mcp/.env and configure credentials.
 The MCP process must run somewhere that can resolve its configured database,
 Odoo, and Ollama endpoints. The example Docker service names only work when
 the MCP process shares the relevant Docker network.
@@ -81,9 +80,7 @@ Test provider inference and user-level ERP permissions separately.
 
 ## Fresh laptop
 
-Clone this repository, install Docker, create deployment/.env from its example,
-then run the shared AI bootstrap and Odoo commands above. Install ERPNext 15
-and 16 into their respective Frappe environments as documented in each addon.
+Clone this repository, install Docker, and run the shared AI bootstrap. Connect only the existing application runtime that needs AI access. Use the optional Odoo Compose host solely for isolated integration testing.
 
 Database contents and Odoo filestore are local runtime data, not source-code
 deliverables. Ollama models are downloaded into the persistent ollama_data
