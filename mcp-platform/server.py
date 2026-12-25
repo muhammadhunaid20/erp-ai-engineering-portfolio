@@ -29,6 +29,7 @@ def database():
 def audit(conn, tool_name: str, decision: str, reason_code: str | None = None):
     """Persist minimal audit metadata; never store prompts, secrets or record payloads."""
     with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.project_key', %s, true)", (PROJECT_KEY,))
         cur.execute(
             """INSERT INTO ai_tool_audit
                (project_key, company_id, actor_id, tool_name, decision, reason_code, request_id)
@@ -53,7 +54,9 @@ def knowledge_search(query: str, limit: int = 5) -> list:
             audit(conn, "knowledge_search", "allowed")
             return results
         except Exception:
-            audit(conn, "knowledge_search", "error", "retrieval_or_audit_error")
+            # Use a fresh connection: the retrieval transaction may be aborted.
+            with database() as audit_conn:
+                audit(audit_conn, "knowledge_search", "error", "retrieval_or_audit_error")
             raise
 
 
