@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - automation
+
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - python
+
+  - package-ecosystem: pip
+    directory: /ai-platform/mcp
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - mcp
+
+  - package-ecosystem: docker
+    directory: /ai-platform/mcp
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - containers
+
+  - package-ecosystem: docker
+    directory: /deployment
+    schedule:
+      interval: weekly
+    labels:
+      - dependencies
+      - containers
