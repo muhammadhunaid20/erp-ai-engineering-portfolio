@@ -63,10 +63,13 @@ if dockerfile.exists():
 lockfile = ROOT / "ai-platform/mcp/requirements.lock"
 if lockfile.exists():
     lock_text = lockfile.read_text(encoding="utf-8")
-    pin_lines = [
-        line for line in lock_text.splitlines()
-        if re.match(r"^[A-Za-z0-9_.-]+==\\S+\\s+\\\\$", line)
-    ]
+    pin_lines = []
+    for line in lock_text.splitlines():
+        if line.startswith("#") or "==" not in line:
+            continue
+        package, version = line.split("==", 1)
+        if package.strip() and version.strip().rstrip("\\").strip():
+            pin_lines.append(line)
     if not pin_lines or "--hash=sha256:" not in lock_text:
         errors.append("MCP lockfile must contain exact package pins and SHA-256 hashes.")
     if re.search(r"(?m)^[A-Za-z0-9_.-]+>=", lock_text):
