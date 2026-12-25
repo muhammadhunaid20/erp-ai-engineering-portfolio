@@ -34,6 +34,7 @@ services:
       - --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
       - --init=${ODOO_ADDON:-ai_odoo20}
       - --test-enable
+      - --test-tags=/${ODOO_ADDON:-ai_odoo20}
       - --stop-after-init
       - --without-demo=all
       - --max-cron-threads=0
