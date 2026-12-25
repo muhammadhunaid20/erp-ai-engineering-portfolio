@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [develop, main, 'feature/**', 'fix/**']
+    branches: [develop, main, 'feature/**', 'fix/**', 'chore/**']
   pull_request:
 
 permissions:
@@ -11,11 +11,15 @@ permissions:
 jobs:
   repository-validation:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11', '3.12']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements-dev.txt
       - name: Install repository test dependencies
@@ -24,6 +28,8 @@ jobs:
         run: python scripts/validate_portability.py
       - name: Run repository tests
         run: python -m pytest
+      - name: Check installed dependency consistency
+        run: python -m pip check
       - name: Compile Python source
         run: python -m compileall -q ai-platform applications tests scripts
 
@@ -38,4 +44,4 @@ jobs:
           printf 'POSTGRES_PASSWORD=ci-placeholder\n' > /tmp/deployment.env
           docker compose --env-file /tmp/deployment.env -f deployment/compose.yaml config -q
       - name: Build MCP image
-        run: docker build -t ai-erp-knowledge-mcp:ci ./ai-platform/mcp
+        run: docker build --pull -t ai-erp-knowledge-mcp:ci ./ai-platform/mcp
