@@ -6,7 +6,7 @@
     "author": "ERP AI Engineering Portfolio",
     "license": "LGPL-3",
     "depends": ["base", "hr", "account"],
-    "data": ["security/payroll_groups.xml", "security/ir.model.access.csv", "views/payroll_views.xml"],
+    "data": ["security/payroll_groups.xml", "security/ir.access.csv", "views/payroll_views.xml"],
     "application": True,
     "installable": True
 }

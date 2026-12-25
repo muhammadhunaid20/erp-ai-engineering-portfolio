@@ -1,0 +1,22 @@
+id,name,model_id,group_id/id,operation,domain
+restrict_ai_payroll_category_company,ai.payroll.category company restriction,ai.payroll.category,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_ai_payroll_category_user,ai.payroll.category payroll officer,ai.payroll.category,ai_odoo20_payroll.group_ai_payroll_user,r,
+access_ai_payroll_category_manager,ai.payroll.category payroll manager,ai.payroll.category,ai_odoo20_payroll.group_ai_payroll_manager,crud,
+restrict_ai_payroll_rule_company,ai.payroll.rule company restriction,ai.payroll.rule,,crud,"['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]"
+access_ai_payroll_rule_user,ai.payroll.rule payroll officer,ai.payroll.rule,ai_odoo20_payroll.group_ai_payroll_user,r,
+access_ai_payroll_rule_manager,ai.payroll.rule payroll manager,ai.payroll.rule,ai_odoo20_payroll.group_ai_payroll_manager,crud,
+restrict_ai_payroll_structure_company,ai.payroll.structure company restriction,ai.payroll.structure,,crud,"[('company_id', 'in', company_ids)]"
+access_ai_payroll_structure_user,ai.payroll.structure payroll officer,ai.payroll.structure,ai_odoo20_payroll.group_ai_payroll_user,r,
+access_ai_payroll_structure_manager,ai.payroll.structure payroll manager,ai.payroll.structure,ai_odoo20_payroll.group_ai_payroll_manager,crud,
+restrict_ai_payroll_contract_company,ai.payroll.contract company restriction,ai.payroll.contract,,crud,"[('company_id', 'in', company_ids)]"
+access_ai_payroll_contract_user,ai.payroll.contract payroll officer,ai.payroll.contract,ai_odoo20_payroll.group_ai_payroll_user,cru,
+access_ai_payroll_contract_manager,ai.payroll.contract payroll manager,ai.payroll.contract,ai_odoo20_payroll.group_ai_payroll_manager,crud,
+restrict_ai_payroll_run_company,ai.payroll.run company restriction,ai.payroll.run,,crud,"[('company_id', 'in', company_ids)]"
+access_ai_payroll_run_user,ai.payroll.run payroll officer,ai.payroll.run,ai_odoo20_payroll.group_ai_payroll_user,cru,
+access_ai_payroll_run_manager,ai.payroll.run payroll manager,ai.payroll.run,ai_odoo20_payroll.group_ai_payroll_manager,crud,
+restrict_ai_payroll_slip_company,ai.payroll.slip company restriction,ai.payroll.slip,,crud,"[('company_id', 'in', company_ids)]"
+access_ai_payroll_slip_user,ai.payroll.slip payroll officer,ai.payroll.slip,ai_odoo20_payroll.group_ai_payroll_user,cru,
+access_ai_payroll_slip_manager,ai.payroll.slip payroll manager,ai.payroll.slip,ai_odoo20_payroll.group_ai_payroll_manager,crud,
+restrict_ai_payroll_slip_line_company,ai.payroll.slip.line company restriction,ai.payroll.slip.line,,crud,"[('slip_id.company_id', 'in', company_ids)]"
+access_ai_payroll_slip_line_user,ai.payroll.slip.line payroll officer,ai.payroll.slip.line,ai_odoo20_payroll.group_ai_payroll_user,r,
+access_ai_payroll_slip_line_manager,ai.payroll.slip.line payroll manager,ai.payroll.slip.line,ai_odoo20_payroll.group_ai_payroll_manager,crud,
