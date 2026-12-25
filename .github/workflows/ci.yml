@@ -35,6 +35,47 @@ jobs:
       - name: Compile Python source
         run: python -m compileall -q ai-platform applications tests scripts
 
+  erpnext-package-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build ERPNext 15 and 16 wheels with pinned build backends
+        run: |
+          mkdir -p "$RUNNER_TEMP/erpnext-wheels"
+          python -m pip wheel --no-deps --wheel-dir "$RUNNER_TEMP/erpnext-wheels" \
+            applications/erpnext/ai_erpnext15 \
+            applications/erpnext/ai_erpnext16
+      - name: Verify packaged app assets and DocType metadata
+        env:
+          WHEEL_DIR: ${{ runner.temp }}/erpnext-wheels
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          from zipfile import ZipFile
+
+          wheel_dir = Path(os.environ["WHEEL_DIR"])
+          required_suffixes = (
+              "public/js/ai_chatbot.js",
+              "public/css/ai_chatbot.css",
+              "doctype/ai_workspace/ai_workspace.json",
+          )
+          for version in ("15", "16"):
+              matches = list(wheel_dir.glob(f"ai_erpnext{version}-*.whl"))
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one ERPNext {version} wheel; found {matches}")
+              with ZipFile(matches[0]) as wheel:
+                  names = wheel.namelist()
+              missing = [suffix for suffix in required_suffixes
+                         if not any(name.endswith(suffix) for name in names)]
+              if missing:
+                  raise SystemExit(f"ERPNext {version} wheel is missing: {missing}")
+              print(f"ERPNext {version} wheel verified: {matches[0].name}")
+          PY
+
   deployment-validation:
     runs-on: ubuntu-latest
     steps:

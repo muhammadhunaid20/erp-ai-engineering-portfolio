@@ -1,2 +1,2 @@
 include ai_erpnext15/modules.txt
-recursive-include ai_erpnext15 *.json
+recursive-include ai_erpnext15 *.json *.js *.css
