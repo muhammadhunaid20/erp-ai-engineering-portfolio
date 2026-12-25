@@ -15,7 +15,7 @@ From the repository root:
 
 ```bash
 # Odoo 20: installs the addon and runs its Odoo framework tests.
-./scripts/test_odoo_runtime.sh
+bash ./scripts/test_odoo_runtime.sh
 
 # Odoo 19: performs a clean addon installation and runs any addon tests.
 ODOO_VERSION=19.0 ./scripts/test_odoo_runtime.sh
