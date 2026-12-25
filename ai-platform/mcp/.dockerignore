@@ -1,0 +1,12 @@
+# Keep local state, credentials and generated files out of the image context.
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.git/
