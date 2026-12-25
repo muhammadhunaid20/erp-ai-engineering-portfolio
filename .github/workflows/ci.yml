@@ -24,6 +24,8 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - name: Install repository test dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Validate MCP hash-locked dependencies
+        run: python -m pip install --dry-run --require-hashes -r ai-platform/mcp/requirements.lock
       - name: Validate portability contracts
         run: python scripts/validate_portability.py
       - name: Run repository tests
