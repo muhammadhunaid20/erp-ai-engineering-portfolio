@@ -5,10 +5,10 @@ COMPOSE ?= docker compose
 AI_COMPOSE = deployment/ai-services.compose.yaml
 MCP_LOCK = ai-platform/mcp/requirements.lock
 
-.PHONY: help venv install test check-python check-mcp-lock check-ai-config bootstrap-ai ai-status ai-logs
+.PHONY: help venv install test check-python check-mcp-lock check-ai-config test-odoo-runtime bootstrap-ai ai-status ai-logs
 
 help:
-> @printf '%s\n' 'Targets: venv install test check-python check-mcp-lock check-ai-config bootstrap-ai ai-status ai-logs'
+> @printf '%s\n' 'Targets: venv install test check-python check-mcp-lock check-ai-config test-odoo-runtime bootstrap-ai ai-status ai-logs'
 
 venv:
 > $(PYTHON) -m venv $(VENV)
@@ -27,6 +27,9 @@ check-mcp-lock:
 
 check-ai-config:
 > $(COMPOSE) -f $(AI_COMPOSE) config -q
+
+test-odoo-runtime:
+> ./scripts/test_odoo_runtime.sh
 
 bootstrap-ai:
 > ./deployment/start-ai-services.sh
