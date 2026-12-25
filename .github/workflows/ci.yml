@@ -76,6 +76,22 @@ jobs:
               print(f"ERPNext {version} wheel verified: {matches[0].name}")
           PY
 
+
+  odoo-runtime-validation:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        odoo-version: ['19.0', '20.0']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate disposable runtime Compose
+        run: docker compose -f deployment/tests/odoo-runtime.compose.yaml config -q
+      - name: Install addon and run Odoo framework tests
+        env:
+          ODOO_VERSION: ${{ matrix.odoo-version }}
+        run: ./scripts/test_odoo_runtime.sh
+
   deployment-validation:
     runs-on: ubuntu-latest
     steps:
