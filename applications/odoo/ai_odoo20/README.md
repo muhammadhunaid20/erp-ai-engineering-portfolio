@@ -12,7 +12,7 @@ infrastructure.
 - An Odoo administrator account and permission to install addons.
 - One reachable AI provider: Ollama, OpenAI, or Anthropic.
 - For the pgvector RAG path, PostgreSQL must have the knowledge schema from
-  `mcp-platform/migrations/001_knowledge_and_audit.sql`, and Ollama must have
+  `ai-platform/mcp/migrations/001_knowledge_and_audit.sql`, and Ollama must have
   the `nomic-embed-text` embedding model available.
 
 ## Install from this repository
@@ -68,7 +68,7 @@ Odoo database cursor and applies the configured project key and current
 company filter. Shared chunks with a null company are also eligible.
 
 The MCP knowledge ingestion/search service is a separate stdio component.
-See [mcp-platform/README.md](../../../mcp-platform/README.md) for ingestion
+See [ai-platform/mcp/README.md](../../../ai-platform/mcp/README.md) for ingestion
 and MCP tool setup. The MCP server is not exposed as a public network service.
 
 ## Current implementation
