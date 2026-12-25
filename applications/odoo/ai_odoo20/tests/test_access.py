@@ -41,7 +41,7 @@ class TestAIWorkspaceAccess(TransactionCase):
             workspace.with_user(self.user_b).read(["name"])
 
     def test_unconfigured_provider_is_not_silently_ollama(self):
-        self.env["ir.config_parameter"].sudo().set_param("ai_odoo20.llm_provider", "unconfigured")
+        # Fresh CI database has no provider parameters. Verify the safe default.
         workspace = self.env["ai.odoo20.workspace"]
         with self.assertRaises(UserError):
             workspace._get_llm_provider()
