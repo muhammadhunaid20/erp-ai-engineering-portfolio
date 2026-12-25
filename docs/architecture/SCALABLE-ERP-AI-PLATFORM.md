@@ -130,3 +130,40 @@ Scale stateless services horizontally where appropriate. Partition workloads, mo
 ## 14. Implementation Status
 
 This document defines the target architecture. Each capability must be tracked as planned, in development, prototype or implemented and tested. No production readiness or 1,000-project capacity is claimed without evidence.
+
+
+## 15. Request and authorization flow (target design)
+
+The following diagram separates the currently exercised Odoo 20 provider/chat path from roadmap components. Dashed connections represent planned integrations, not shipped functionality.
+
+```mermaid
+flowchart TD
+    USER[Authenticated ERP user] --> UI[Native ERP assistant UI]
+    UI --> ADAPTER[Odoo / Frappe version adapter]
+    ADAPTER --> AUTH[ERP-native identity and authorization]
+    AUTH --> SCOPE[Allowlisted models, fields and records]
+    SCOPE --> CONTEXT[Bounded ERP context]
+    CONTEXT --> ORCH[AI provider / orchestration layer]
+    ORCH --> PROVIDER[Configured LLM provider]
+    ORCH -. planned .-> RETRIEVAL[Document ingestion and RAG]
+    RETRIEVAL -. planned .-> VECTOR[(PostgreSQL + pgvector)]
+    ORCH -. planned .-> TOOLS[Allowlisted MCP tools]
+    PROVIDER --> ANSWER[Response with source context]
+    ANSWER --> UI
+    ORCH --> REVIEW[Human review and approval]
+    REVIEW --> WRITE[Authorized ERP workflow]
+```
+
+### Security boundaries
+
+- Authenticate the user in the ERP before building context.
+- Apply native model, record, field and company restrictions before sending context to an external provider.
+- Do not use elevated ORM access to bypass the user's permissions for assistant retrieval.
+- Keep provider credentials server-side and restrict configuration to administrators.
+- Treat retrieved documents and model output as untrusted input.
+- Do not permit arbitrary SQL, Python, shell or unrestricted ERP method execution.
+- Require explicit authorization, confirmation and audit evidence for consequential write operations.
+
+### Validation status
+
+This is a reference design. The product-specific status matrix is authoritative for what exists today. Do not infer that a diagrammed component has been implemented merely because it appears in the architecture.
