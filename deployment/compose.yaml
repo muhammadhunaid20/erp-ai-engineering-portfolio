@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: odoo
-      POSTGRES_PASSWORD: odoo_test_2026
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD using deployment/.env}
     volumes:
       - odoo20_db:/var/lib/postgresql/data
     healthcheck:
@@ -12,6 +12,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   web:
     image: odoo:20.0
@@ -23,7 +24,7 @@ services:
     environment:
       HOST: db
       USER: odoo
-      PASSWORD: odoo_test_2026
+      PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD using deployment/.env}
     volumes:
       - ../applications/odoo/ai_odoo20:/mnt/extra-addons/ai_odoo20
       - odoo20_data:/var/lib/odoo
