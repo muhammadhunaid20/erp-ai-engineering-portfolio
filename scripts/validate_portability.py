@@ -19,6 +19,9 @@ REQUIRED = [
     "ai-platform/mcp/migrations/001_knowledge_and_audit.sql",
     "deployment/ai-services.compose.yaml",
     "deployment/start-ai-services.sh",
+    "deployment/tests/odoo-runtime.compose.yaml",
+    "scripts/test_odoo_runtime.sh",
+    "docs/testing/ERP-RUNTIME-VALIDATION.md",
 ]
 STALE = [
     "infrastructure/templates/odoo/docker-compose.yml",
@@ -88,6 +91,7 @@ active_docs = [
     ROOT / "deployment/README.md",
     ROOT / "applications/odoo/ai_odoo20/README.md",
     ROOT / "ai-platform/mcp/README.md",
+    ROOT / "docs/testing/ERP-RUNTIME-VALIDATION.md",
 ]
 for path in active_docs:
     if path.exists():
@@ -101,5 +105,5 @@ if errors:
     print("\n".join(f"- {error}" for error in errors))
     sys.exit(1)
 
-print(f"PORTABILITY CHECK PASSED: {len(REQUIRED)} required paths, Odoo manifests, XML files, MCP hash lock, image hardening and active documentation checked.")
+print(f"PORTABILITY CHECK PASSED: {len(REQUIRED)} required paths, Odoo manifests, XML files, MCP hash lock, image hardening, runtime harness and active documentation checked.")
 print("This is a static repository check; it does not certify runtime compatibility with an ERP installation.")

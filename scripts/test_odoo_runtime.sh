@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Install an Odoo adapter into a disposable Odoo/PostgreSQL database and run
+# the addon's framework tests. This never mounts or touches a user's ERP data.
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+COMPOSE_FILE="$ROOT/deployment/tests/odoo-runtime.compose.yaml"
+ODOO_VERSION="${ODOO_VERSION:-20.0}"
+case "$ODOO_VERSION" in
+  19.0) ODOO_ADDON="${ODOO_ADDON:-ai_odoo19}" ;;
+  20.0) ODOO_ADDON="${ODOO_ADDON:-ai_odoo20}" ;;
+  *)
+    printf 'Unsupported ODOO_VERSION=%s (supported runtime harness: 19.0 or 20.0)\n' "$ODOO_VERSION" >&2
+    exit 2
+    ;;
+esac
+
+case "$ODOO_ADDON" in
+  ai_odoo19|ai_odoo20) ;;
+  *)
+    printf 'Unsupported ODOO_ADDON=%s\n' "$ODOO_ADDON" >&2
+    exit 2
+    ;;
+esac
+
+if [[ "$ODOO_VERSION" == "19.0" && "$ODOO_ADDON" != "ai_odoo19" ]] ||
+   [[ "$ODOO_VERSION" == "20.0" && "$ODOO_ADDON" != "ai_odoo20" ]]; then
+  printf 'ERP adapter version and Odoo image version must match.\n' >&2
+  exit 2
+fi
+
+if ! command -v docker >/dev/null 2>&1; then
+  printf 'Docker is required. Install/start Docker Engine or Docker Desktop.\n' >&2
+  exit 2
+fi
+docker compose version >/dev/null
+
+PROJECT="ai-odoo-runtime-${ODOO_VERSION//./}"
+compose() {
+  ODOO_VERSION="$ODOO_VERSION" ODOO_ADDON="$ODOO_ADDON" \
+    docker compose --project-name "$PROJECT" -f "$COMPOSE_FILE" "$@"
+}
+cleanup() {
+  compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+}
+trap cleanup EXIT INT TERM
+
+printf 'Validating disposable Odoo %s runtime harness for %s...\n' "$ODOO_VERSION" "$ODOO_ADDON"
+compose config -q
+compose up -d --wait db
+printf 'Installing addon and running framework tests (first run downloads the Odoo image)...\n'
+compose run --rm --no-deps odoo-test
+printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s.\n' "$ODOO_ADDON" "$ODOO_VERSION"

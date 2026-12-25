@@ -17,7 +17,7 @@ class TestAIWorkspaceAccess(TransactionCase):
             "email": "ai-workspace-user-a@example.test",
             "company_id": company.id,
             "company_ids": [Command.set([company.id])],
-            "groups_id": [Command.set([group_user.id])],
+            "group_ids": [Command.set([group_user.id])],
         })
         self.user_b = users.create({
             "name": "AI workspace user B",
@@ -25,7 +25,7 @@ class TestAIWorkspaceAccess(TransactionCase):
             "email": "ai-workspace-user-b@example.test",
             "company_id": company.id,
             "company_ids": [Command.set([company.id])],
-            "groups_id": [Command.set([group_user.id])],
+            "group_ids": [Command.set([group_user.id])],
         })
 
     def test_workspace_records_are_private_to_the_owner(self):
@@ -41,7 +41,7 @@ class TestAIWorkspaceAccess(TransactionCase):
             workspace.with_user(self.user_b).read(["name"])
 
     def test_unconfigured_provider_is_not_silently_ollama(self):
-        self.env["ir.config_parameter"].sudo().set_param("ai_odoo20.llm_provider", "unconfigured")
+        # Fresh CI database has no provider parameters. Verify the safe default.
         workspace = self.env["ai.odoo20.workspace"]
         with self.assertRaises(UserError):
             workspace._get_llm_provider()
