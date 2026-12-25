@@ -6,7 +6,7 @@
     'summary': 'AI workspace foundation for Odoo 19',
     'depends': ['base'],
     'data': [
-        'security/ir.access.csv',
+        'security/ir.model.access.csv',
         'views/ai_odoo19_views.xml',
     ],
     'installable': True,
