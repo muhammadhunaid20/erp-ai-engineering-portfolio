@@ -8,7 +8,7 @@ MCP_LOCK = ai-platform/mcp/requirements.lock
 .PHONY: help venv install test check-python check-mcp-lock check-ai-config bootstrap-ai ai-status ai-logs
 
 help:
-> @printf '%s\\n' 'Targets: venv install test check-python check-mcp-lock check-ai-config bootstrap-ai ai-status ai-logs'
+> @printf '%s\n' 'Targets: venv install test check-python check-mcp-lock check-ai-config bootstrap-ai ai-status ai-logs'
 
 venv:
 > $(PYTHON) -m venv $(VENV)
