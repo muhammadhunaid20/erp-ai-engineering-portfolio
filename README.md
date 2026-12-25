@@ -1,49 +1,68 @@
-# ERP AI Engineering Portfolio
+# AI & Enterprise Engineering Portfolio
 
-A technical portfolio of ERP platform extensions, AI-assisted workflows, integration patterns, and infrastructure experiments.
+A practical engineering portfolio demonstrating the design, development, integration, deployment, and operation of AI-enabled enterprise applications and supporting platforms.
 
-## AI ERP product family
+## Engineering Domains
 
-This repository contains four independent, version-specific AI applications:
+| Domain | Scope |
+|---|---|
+| AI Applications & Enterprise Software | ERP integrations, AI assistants, business applications and reusable components |
+| AI Platform Engineering | LLM providers, RAG, embeddings, vector databases, MCP, agents and evaluations |
+| Platform & DevOps Engineering | Docker, CI/CD, automation, testing and release management |
+| Infrastructure & Cloud Engineering | Linux, networking, databases, containers, cloud and infrastructure automation |
+| Security & Reliability Engineering | RBAC, access control, guardrails, audit, monitoring, backup and recovery |
 
-| Product | ERP framework | Application path | Current status |
-|---|---|---|---|
-| **AI App Odoo 19** | Odoo 19 | [ai_odoo19](applications/odoo/ai_odoo19/) | Alpha foundation; static checks only |
-| **AI App Odoo 20** | Odoo 20 | [ai_odoo20](applications/odoo/ai_odoo20/) | Development beta; chatbot and provider setup tested |
-| **AI App ERPNext v15** | ERPNext / Frappe 15 | [ai_erpnext15](applications/erpnext/ai_erpnext15/) | Alpha; basic app and API checks |
-| **AI App ERPNext v16** | ERPNext / Frappe 16 | [ai_erpnext16](applications/erpnext/ai_erpnext16/) | Alpha; local Ollama chat tested |
+## Applications
 
-See [PRODUCTS.md](PRODUCTS.md) for the product matrix and [PRODUCT-STATUS.md](PRODUCT-STATUS.md) for implementation boundaries and validation status.
+The AI ERP application family currently includes:
 
-## Product design principles
+- **AI ERPNext 15**
+- **AI ERPNext 16**
+- **AI Odoo 19**
+- **AI Odoo 20**
 
-- Four separate installable applications, each targeting its stated ERP major version.
-- Native integration with Odoo or Frappe rather than replacing the ERP framework.
-- Provider configuration and inference performed on the server side.
-- ERP record access must respect the current authenticated user's permissions.
-- No AI-generated business transaction is executed automatically.
-- Version compatibility and security behavior must be tested independently.
+These are version-specific integrations for existing ERP installations. They are not replacements for the underlying ERP platforms.
 
-## Current capability direction
+Additional applications and reusable components are maintained under `applications/`.
 
-The product family is being developed toward configurable AI providers, a floating ERP assistant, current-screen context, permission-aware retrieval, knowledge assistance, RAG, MCP integrations, auditability, and evaluation/guardrail workflows. These are target capabilities, not a claim that every feature is implemented in all four applications.
+## Repository Structure
 
-## Repository areas
+```text
+applications/          Enterprise applications and ERP integrations
+ai-platform/           Shared AI capabilities and services
+platform-devops/       CI/CD, Docker and automation
+infrastructure-cloud/  Infrastructure and deployment foundations
+security-reliability/  Security, monitoring and reliability
+deployment/            Deployment configurations and templates
+tests/                 Automated and compatibility tests
+scripts/               Setup, diagnostics and maintenance scripts
+docs/                  Architecture, installation and operations guides
+.github/workflows/     GitHub automation
+## Engineering Principles
 
-- `applications/odoo/` — Odoo 19 and Odoo 20 addons.
-- `applications/erpnext/` — ERPNext 15 and ERPNext 16 Frappe apps.
-- `docs/` — architecture, engineering decisions, and implementation notes.
-- `tests/` — shared or integration-level test material where applicable.
+- Portable and reproducible deployments.
+- Reusable components instead of unnecessary duplication.
+- Compatibility with existing enterprise platforms.
+- Explicit configuration and environment-based secrets.
+- Least-privilege access and permission-aware AI operations.
+- Automated testing and documented operational procedures.
 
-## Development and validation
+## Getting Started
 
-Use a dedicated test database/site for installation and upgrade checks. Review the README inside the target application before installing it. Do not deploy alpha or beta software to production without a separate security, permissions, backup, and recovery review.
+1. Review application-specific README files under `applications/`.
+2. Review deployment instructions under `deployment/`.
+3. Use `.env.example` files as configuration templates.
+4. Keep credentials and private environment files out of version control.
+5. Follow documented setup and testing procedures.
 
-All examples should use synthetic data. Do not commit credentials, API keys, production data, private configuration files, or environment-specific secrets.
+## Documentation
 
-## Portfolio documentation
+See `docs/` for architecture, installation, deployment, security and operations documentation.
 
-- [Four AI ERP products](PRODUCTS.md)
-- [Product implementation status](PRODUCT-STATUS.md)
-- [Portfolio overview](PORTFOLIO.md)
-- [Scalable ERP and AI architecture](docs/architecture/SCALABLE-ERP-AI-PLATFORM.md)
+## Status
+
+This portfolio is an evolving engineering workspace. Components may have different implementation and testing maturity. Refer to their documentation and test results before production use.
+
+## License
+
+See individual application and component directories for their applicable licenses.

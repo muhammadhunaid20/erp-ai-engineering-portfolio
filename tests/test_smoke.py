@@ -4,9 +4,9 @@ import pathlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 REQUIRED = [
     "README.md",
-    "mcp-platform/server.py",
-    "mcp-platform/Dockerfile",
-    "infrastructure/templates/odoo/docker-compose.yml",
+    "ai-platform/mcp/server.py",
+    "ai-platform/mcp/Dockerfile",
+    "deployment/templates/odoo/compose.yaml",
     "applications/odoo/ai_odoo20/__manifest__.py",
 ]
 

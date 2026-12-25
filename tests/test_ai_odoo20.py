@@ -1,0 +1,135 @@
+"""Provider adapter and static addon contract tests (no Odoo server required)."""
+import ast
+import csv
+import importlib.util
+import io
+import json
+import pathlib
+import unittest
+import urllib.error
+
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+ADDON = ROOT / "applications/odoo/ai_odoo20"
+spec = importlib.util.spec_from_file_location("ai_odoo20_llm_provider", ADDON / "models/llm_provider.py")
+provider = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(provider)
+
+
+class FakeResponse:
+    def __init__(self, payload):
+        self.data = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def read(self):
+        return self.data
+
+
+class ProviderTests(unittest.TestCase):
+    def test_openai_success_and_bearer_auth(self):
+        captured = {}
+
+        def opener(request, timeout):
+            captured["request"] = request
+            captured["timeout"] = timeout
+            return FakeResponse({"choices": [{"message": {"content": "ok"}}]})
+
+        result = provider.OpenAIProvider("secret", model="test-model", opener=opener).generate("hi")
+        self.assertEqual(result, "ok")
+        self.assertEqual(captured["request"].get_header("Authorization"), "Bearer secret")
+
+    def test_anthropic_success(self):
+        adapter = provider.AnthropicProvider(
+            "secret", model="test-model",
+            opener=lambda request, timeout: FakeResponse({"content": [{"type": "text", "text": "ok"}]}),
+        )
+        self.assertEqual(adapter.generate("hi"), "ok")
+
+    def test_ollama_success(self):
+        adapter = provider.OllamaProvider(
+            model="test-model",
+            opener=lambda request, timeout: FakeResponse({"message": {"content": "ok"}}),
+        )
+        self.assertEqual(adapter.generate("hi"), "ok")
+
+    def test_cloud_providers_require_credentials(self):
+        for factory in (provider.OpenAIProvider, provider.AnthropicProvider):
+            with self.subTest(provider=factory.name), self.assertRaises(provider.LLMError):
+                factory("")
+
+    def test_invalid_endpoint_is_rejected_without_credentials_in_message(self):
+        with self.assertRaisesRegex(provider.LLMError, "valid HTTP or HTTPS") as raised:
+            provider.OpenAIProvider("secret", base_url="https://user:secret@example.test/v1")
+        self.assertNotIn("secret", str(raised.exception))
+
+    def test_http_auth_error_is_sanitized(self):
+        def opener(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 401, "unauthorized secret", {}, io.BytesIO(b"secret"))
+
+        with self.assertRaises(provider.LLMError) as raised:
+            provider.OpenAIProvider("secret", opener=opener).generate("hi")
+        self.assertIn("credentials", str(raised.exception))
+        self.assertNotIn("secret", str(raised.exception))
+
+    def test_model_not_found_error_is_clear(self):
+        def opener(request, timeout):
+            raise urllib.error.HTTPError(request.full_url, 404, "not found", {}, io.BytesIO(b""))
+
+        with self.assertRaisesRegex(provider.LLMError, "model was not found"):
+            provider.OllamaProvider(opener=opener).generate("hi")
+
+    def test_timeout_is_reported(self):
+        def opener(request, timeout):
+            raise TimeoutError()
+
+        with self.assertRaisesRegex(provider.LLMError, "Could not reach"):
+            provider.OllamaProvider(opener=opener).generate("hi")
+
+    def test_invalid_json_and_non_object_json_are_rejected(self):
+        for body in (b"not json", b"[]"):
+            adapter = provider.OllamaProvider(opener=lambda request, timeout, data=body: FakeResponse(data))
+            with self.subTest(body=body), self.assertRaisesRegex(provider.LLMError, "invalid response"):
+                adapter.generate("hi")
+
+    def test_empty_provider_response_is_rejected(self):
+        adapter = provider.OpenAIProvider(
+            "secret", opener=lambda request, timeout: FakeResponse({"choices": []}),
+        )
+        with self.assertRaisesRegex(provider.LLMError, "empty response"):
+            adapter.generate("hi")
+
+
+class AddonContractTests(unittest.TestCase):
+    def test_manifest_and_xml_parse(self):
+        manifest = ast.literal_eval((ADDON / "__manifest__.py").read_text())
+        self.assertEqual(manifest["depends"], ["base", "web"])
+        self.assertIn("ai_odoo20/static/src/components/chatbot/chatbot.xml", manifest["assets"]["web.assets_backend"])
+        for path in [ADDON / "views/ai_odoo20_views.xml", ADDON / "static/src/components/chatbot/chatbot.xml"]:
+            with self.subTest(path=path):
+                import xml.etree.ElementTree as ET
+                ET.parse(path)
+
+    def test_odoo_20_access_csv_is_private_by_owner_and_company(self):
+        with (ADDON / "security/ir.access.csv").open(newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(list(rows[0]), ["id", "name", "model_id", "group_id/id", "operation", "domain"])
+        user_rule = next(row for row in rows if row["group_id/id"] == "base.group_user")
+        self.assertEqual(user_rule["operation"], "crud")
+        self.assertIn("user.id", user_rule["domain"])
+        self.assertIn("company_ids", user_rule["domain"])
+
+    def test_frontend_uses_owl_state_and_chat_template_asset(self):
+        javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
+        self.assertIn("import { Component, proxy } from \"@odoo/owl\";", javascript)
+        self.assertIn("this.state = proxy({", javascript)
+        self.assertIn("this.state.isOpen", javascript)
+        self.assertIn("this.state.messages", javascript)
+
+
+if __name__ == "__main__":
+    unittest.main()

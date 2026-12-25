@@ -1,0 +1,21 @@
+services:
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      ai_shared:
+        aliases:
+          - ollama
+    restart: unless-stopped
+
+volumes:
+  ollama_data:
+    external: true
+    name: ollama_data
+
+networks:
+  ai_shared:
+    external: true
+    name: ai_shared
