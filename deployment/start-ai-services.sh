@@ -31,6 +31,23 @@ for network in erpnext15_default erpnext16_default; do
     fi
 done
 
+# Wait for Ollama API to become ready before downloading models.
+echo "Waiting for Ollama server..."
+READY=0
+for attempt in $(seq 1 60); do
+    if docker exec ollama ollama list >/dev/null 2>&1; then
+        READY=1
+        break
+    fi
+    sleep 2
+done
+
+if [ "$READY" -ne 1 ]; then
+    echo "ERROR: Ollama did not become ready."
+    docker logs --tail=80 ollama
+    exit 1
+fi
+
 # Download required models; existing models are reused.
 docker exec ollama ollama pull qwen2.5:1.5b
 docker exec ollama ollama pull nomic-embed-text
