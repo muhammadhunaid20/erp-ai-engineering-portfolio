@@ -72,6 +72,7 @@ def ingest_text(conn, *, project_key: str, source: str, content: str,
     vectors = embed_texts(chunks)
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
     with conn.cursor() as cur:
+        _set_scope(cur, project_key, company_id)
         cur.execute(
             "DELETE FROM ai_knowledge_chunks WHERE project_key=%s AND source=%s AND company_id IS NOT DISTINCT FROM %s",
             (project_key, source, company_id),
@@ -97,6 +98,7 @@ def search_knowledge(conn, *, project_key: str, query: str,
         raise ValueError("limit must be between 1 and 20")
     vector = _vector_literal(embed_texts([query])[0])
     with conn.cursor() as cur:
+        _set_scope(cur, project_key, company_id)
         cur.execute(
             """SELECT source, content, company_id, metadata,
                       1 - (embedding <=> %s::vector) AS similarity
@@ -109,6 +111,14 @@ def search_knowledge(conn, *, project_key: str, query: str,
         )
         columns = [item.name for item in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]
+
+
+def _set_scope(cursor, project_key: str, company_id: int | None) -> None:
+    """Set transaction-local RLS context; values are never interpolated into SQL."""
+    cursor.execute(
+        "SELECT set_config('app.project_key', %s, true), set_config('app.company_id', %s, true)",
+        (project_key, "" if company_id is None else str(company_id)),
+    )
 
 
 def _vector_literal(vector: Iterable[float]) -> str:
