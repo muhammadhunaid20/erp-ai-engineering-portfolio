@@ -1,24 +1,41 @@
 name: CI
+
 on:
   push:
-    branches: [develop, main, 'feature/**']
+    branches: [develop, main, 'feature/**', 'fix/**']
   pull_request:
+
+permissions:
+  contents: read
+
 jobs:
-  checks:
+  repository-validation:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: '3.12'
           cache: pip
-      - name: Install project test dependencies
+          cache-dependency-path: requirements-dev.txt
+      - name: Install repository test dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Validate repository portability contracts
+      - name: Validate portability contracts
         run: python scripts/validate_portability.py
-      - name: Run repository unit tests
+      - name: Run repository tests
         run: python -m pytest
+      - name: Compile Python source
+        run: python -m compileall -q ai-platform applications tests scripts
+
+  deployment-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Validate shared AI services Compose
         run: docker compose -f deployment/ai-services.compose.yaml config -q
+      - name: Validate optional Odoo integration-test Compose
+        run: |
+          printf 'POSTGRES_PASSWORD=ci-placeholder\n' > /tmp/deployment.env
+          docker compose --env-file /tmp/deployment.env -f deployment/compose.yaml config -q
       - name: Build MCP image
         run: docker build -t ai-erp-knowledge-mcp:ci ./ai-platform/mcp
