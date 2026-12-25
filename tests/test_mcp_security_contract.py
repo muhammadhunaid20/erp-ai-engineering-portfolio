@@ -24,6 +24,8 @@ class MCPBoundaryTests(unittest.TestCase):
         dataset = ROOT / "ai-platform/evaluations/datasets/erp_ai_smoke.jsonl"
         self.assertIn("CREATE TABLE IF NOT EXISTS ai_tool_audit", migration)
         self.assertIn("ENABLE ROW LEVEL SECURITY", migration)
+        self.assertIn("FORCE ROW LEVEL SECURITY", migration)
+        self.assertIn("current_setting('app.project_key', true)", migration)
         self.assertTrue(dataset.exists())
         self.assertGreaterEqual(len(dataset.read_text().splitlines()), 5)
 
