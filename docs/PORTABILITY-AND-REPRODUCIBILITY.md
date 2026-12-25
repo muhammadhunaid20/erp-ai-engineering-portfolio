@@ -20,8 +20,8 @@ harness, not an installation prerequisite.
 
 ## Fresh clone: repository checks
 
-Requirements: Git, Python 3.12, and (for AI service checks) Docker Engine with
-Compose v2.
+Requirements: Git, Python 3.10–3.12, and (for container checks) Docker Engine
+with Docker Compose v2. CI tests the Python 3.10, 3.11 and 3.12 matrix.
 
 ```bash
 git clone https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio.git
@@ -31,21 +31,13 @@ python3.12 -m venv .venv
 python -m pip install -r requirements-dev.txt
 python scripts/validate_portability.py
 python -m pytest
+python -m pip check
 ```
 
 The root `pyproject.toml` limits pytest discovery to the repository's
 `tests/` suite. ERP addon tests that require Odoo or Frappe must run inside
 their corresponding framework test environment; they are not imported by
 ordinary repository pytest.
-
-Equivalent Make targets:
-
-```bash
-make install
-make check-python
-make test
-make check-ai-config
-```
 
 ## Install an adapter into an existing ERP
 
@@ -90,27 +82,46 @@ For cloud providers, use the adapter's supported secret configuration instead.
 Never commit local environment files, API keys, database dumps, filestores,
 or model data.
 
-## Reproducibility contract
+## Dependency and image reproducibility
 
-- Python repository test dependency is pinned in `requirements-dev.txt`.
-- CI uses Python 3.12 and installs the same test requirements.
-- pytest discovery is scoped to `tests/`; framework-specific tests run in
-  their framework environments.
-- Compose and Docker build inputs are kept in version control.
-- Runtime secrets and business data remain outside the repository.
-- Ollama model weights are stored in a persistent Docker volume, not Git.
-- ERP adapter compatibility is tied to the exact major version in each README.
+- The MCP service has a generated, exact-version `requirements.lock` with
+  SHA-256 hashes. The range-based `requirements.txt` is the human-maintained
+  input; do not install from it in the production image.
+- The MCP Dockerfile installs only from the lock with pip's
+  `--require-hashes` enforcement.
+- CI checks the lock against Python 3.10, 3.11 and 3.12, builds the image,
+  and smoke-tests imports plus non-root execution.
+- The root `requirements-dev.txt` pins the direct pytest dependency; it is
+  a development/test convenience file, not a fully hash-locked deployment
+  environment.
+- Compose image tags identify intended compatibility lines but are not
+  immutable. For release or archival deployments, override image references
+  with verified registry digests (`image@sha256:...`) and record those
+  digests in the release manifest.
+- Ollama model tags are mutable references. Record the resolved model
+  manifest digest and model configuration alongside release evidence.
+- Docker volumes and model weights are machine-local runtime artifacts and
+  are intentionally not copied through Git.
 
-For archival/release-grade reproducibility, release automation should additionally
-record immutable container image digests, resolved model manifest digests,
-Python lockfiles for each deployable service, and exact ERP/Frappe patch versions.
-A mutable upstream model tag or container tag alone is not an immutable artifact.
+## Release reproducibility checklist
+
+Before declaring a release reproducible, record:
+
+1. Git commit SHA and adapter version.
+2. Exact ERP and framework patch versions tested.
+3. Container image references and resolved immutable digests.
+4. Python version and lockfile hash for every deployed Python service.
+5. Ollama model name, resolved manifest digest, embedding dimension and
+   relevant model parameters.
+6. Database engine/extension versions and migration revision.
+7. Sanitized configuration template version (never secret values).
+8. Clean-install, upgrade, rollback, backup and restore test results.
 
 ## Validation limits
 
 Passing repository CI proves only the static checks, unit tests, Compose
-configuration validation, and MCP image build defined by the workflow. It does
-not prove clean install/upgrade on all four ERP versions, live provider inference,
-record-rule isolation, multi-company security, backups, or production readiness.
-Those require disposable instances of each exact supported ERP version and
-explicit integration/security test evidence.
+configuration validation, and MCP image build/runtime smoke test defined by
+the workflow. It does not prove clean install/upgrade on all four ERP versions,
+live provider inference, record-rule isolation, multi-company security,
+backups, or production readiness. Those require disposable instances of each
+exact supported ERP version and explicit integration/security test evidence.
