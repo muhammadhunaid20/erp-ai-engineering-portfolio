@@ -47,3 +47,6 @@ jobs:
           docker compose --env-file /tmp/deployment.env -f deployment/compose.yaml config -q
       - name: Build MCP image
         run: docker build --pull -t ai-erp-knowledge-mcp:ci ./ai-platform/mcp
+      - name: Smoke-test MCP image runtime
+        run: |
+          docker run --rm --entrypoint python ai-erp-knowledge-mcp:ci -c "import os, sys, mcp, psycopg; assert os.getuid() != 0, 'MCP image must not run as root'; print('Python:', sys.version); print('UID:', os.getuid()); print('MCP and psycopg imports: OK')"
