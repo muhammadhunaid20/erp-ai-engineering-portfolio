@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: odoo
-      POSTGRES_PASSWORD: odoo_test_2026
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD using deployment/.env}
     volumes:
       - odoo20_db:/var/lib/postgresql/data
     healthcheck:
@@ -12,6 +12,11 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
+    networks:
+      ai_shared:
+        aliases:
+          - deployment-db
 
   web:
     image: odoo:20.0
@@ -21,21 +26,20 @@ services:
     ports:
       - "8069:8069"
     environment:
-      HOST: db
+      HOST: deployment-db
       USER: odoo
-      PASSWORD: odoo_test_2026
+      PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD using deployment/.env}
     volumes:
       - ../applications/odoo/ai_odoo20:/mnt/extra-addons/ai_odoo20
       - odoo20_data:/var/lib/odoo
     restart: unless-stopped
-
-  ollama:
-    image: ollama/ollama
-    volumes:
-      - ollama_data:/root/.ollama
-    restart: unless-stopped
+    networks:
+      - ai_shared
 
 volumes:
   odoo20_db:
   odoo20_data:
-  ollama_data:
+
+networks:
+  ai_shared:
+    external: true

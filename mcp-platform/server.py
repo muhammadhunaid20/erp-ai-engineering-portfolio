@@ -1,131 +1,108 @@
-"""Read-only Odoo MCP tools and project-isolated pgvector RAG storage."""
-import json
+"""MCP tools for project-scoped knowledge; ERP record tools fail closed until delegated auth exists."""
 import os
-import urllib.request
+import uuid
 
 import psycopg
 from mcp.server.fastmcp import FastMCP
+from knowledge import ingest_text as rag_ingest_text
+from knowledge import search_knowledge as rag_search_knowledge
 
-mcp = FastMCP("ERP AI Engineering Lab")
+mcp = FastMCP("AI ERP Knowledge MCP")
 
-ODOO_URL = os.getenv("ODOO_URL", "http://odoo-odoo-1:8069").rstrip("/")
-ODOO_DB = os.getenv("ODOO_DB", "project_a_odoo20")
-ODOO_USER = os.getenv("ODOO_USER", "")
-ODOO_PASSWORD = os.getenv("ODOO_PASSWORD", "")
-PGHOST = os.getenv("PGHOST", "odoo-db-1")
-PGDATABASE = os.getenv("PGDATABASE", ODOO_DB)
+PGHOST = os.getenv("PGHOST", "db")
+PGDATABASE = os.getenv("PGDATABASE", "odoo")
 PGUSER = os.getenv("PGUSER", "odoo")
 PGPASSWORD = os.getenv("PGPASSWORD", "")
-PROJECT_KEY = os.getenv("PROJECT_KEY", "project_a")
+PROJECT_KEY = os.getenv("PROJECT_KEY", "")
+MCP_ACTOR_ID = os.getenv("MCP_ACTOR_ID", "mcp-service")
+RAG_INGEST_ENABLED = os.getenv("RAG_INGEST_ENABLED", "false").lower() == "true"
 
-ALLOWED_MODELS = {
-    "res.partner": ["id", "name", "email", "phone", "is_company"],
-    "res.users": ["id", "name", "login", "active"],
-    "res.company": ["id", "name"],
-    "product.product": ["id", "name", "default_code", "active"],
-    "stock.warehouse": ["id", "name", "code", "company_id"],
-}
 
-def odoo_call(service, method, args):
-    payload = {
-        "jsonrpc": "2.0", "method": "call", "id": 1,
-        "params": {"service": service, "method": method, "args": args},
-    }
-    req = urllib.request.Request(
-        ODOO_URL + "/jsonrpc",
-        data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=20) as response:
-        result = json.loads(response.read())
-    if result.get("error"):
-        raise RuntimeError("Odoo request failed; check connection and credentials.")
-    return result.get("result")
+def database():
+    if not PROJECT_KEY:
+        raise RuntimeError("PROJECT_KEY must be configured; refusing unscoped access.")
+    if not PGPASSWORD:
+        raise RuntimeError("PGPASSWORD must be configured.")
+    return psycopg.connect(host=PGHOST, dbname=PGDATABASE, user=PGUSER, password=PGPASSWORD)
 
-def authenticate():
-    if not ODOO_USER or not ODOO_PASSWORD:
-        raise RuntimeError("Set ODOO_USER and ODOO_PASSWORD.")
-    uid = odoo_call("common", "authenticate",
-                    [ODOO_DB, ODOO_USER, ODOO_PASSWORD, {}])
-    if not uid:
-        raise RuntimeError("Odoo authentication failed.")
-    return uid
+
+def audit(conn, tool_name: str, decision: str, reason_code: str | None = None):
+    """Persist minimal audit metadata; never store prompts, secrets or record payloads."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT set_config('app.project_key', %s, true)", (PROJECT_KEY,))
+        cur.execute(
+            """INSERT INTO ai_tool_audit
+               (project_key, company_id, actor_id, tool_name, decision, reason_code, request_id)
+               VALUES (%s, NULL, %s, %s, %s, %s, %s)""",
+            (PROJECT_KEY, MCP_ACTOR_ID, tool_name, decision, reason_code, str(uuid.uuid4())),
+        )
+    conn.commit()
+
 
 @mcp.tool()
-def odoo_read_records(model: str, limit: int = 20) -> dict:
-    """Read a limited set of approved Odoo records. No writes are allowed."""
-    if model not in ALLOWED_MODELS:
-        raise ValueError("Model is not allowlisted.")
-    uid = authenticate()
-    rows = odoo_call(
-        "object", "execute_kw",
-        [ODOO_DB, uid, ODOO_PASSWORD, model, "search_read",
-         [[]], {"fields": ALLOWED_MODELS[model],
-                "limit": max(1, min(int(limit), 100))}],
+def knowledge_search(query: str, limit: int = 5) -> list:
+    """Search approved shared knowledge for this configured project. Not an ERP record reader."""
+    if not query.strip() or len(query) > 4000:
+        raise ValueError("Query must contain 1-4000 characters.")
+    if not 1 <= int(limit) <= 10:
+        raise ValueError("limit must be between 1 and 10.")
+    with database() as conn:
+        try:
+            results = rag_search_knowledge(
+                conn, project_key=PROJECT_KEY, query=query, company_id=None, limit=int(limit)
+            )
+            audit(conn, "knowledge_search", "allowed")
+            return results
+        except Exception:
+            # Use a fresh connection: the retrieval transaction may be aborted.
+            with database() as audit_conn:
+                audit(audit_conn, "knowledge_search", "error", "retrieval_or_audit_error")
+            raise
+
+
+@mcp.tool()
+def knowledge_ingest(source: str, content: str) -> dict:
+    """Ingest a small approved shared text/Markdown document; disabled unless explicitly enabled."""
+    if not RAG_INGEST_ENABLED:
+        raise PermissionError("Knowledge ingestion is disabled by server policy.")
+    if not source.strip() or len(source) > 250 or not content.strip() or len(content) > 50000:
+        raise ValueError("Source/content is empty or exceeds the configured size limit.")
+    with database() as conn:
+        count = rag_ingest_text(
+            conn, project_key=PROJECT_KEY, source=source, content=content,
+            company_id=None, metadata={"ingested_by": MCP_ACTOR_ID},
+        )
+        audit(conn, "knowledge_ingest", "allowed")
+        return {"stored_chunks": count, "project_key": PROJECT_KEY, "source": source}
+
+
+@mcp.tool()
+def odoo_read_records(*args, **kwargs) -> dict:
+    """Intentionally disabled: service-account access is not the active ERP user's access."""
+    raise PermissionError(
+        "ERP record tools are disabled until verified caller identity and delegated Odoo "
+        "ACL/record-rule/company context are implemented."
     )
-    return {"model": model, "count": len(rows), "records": rows}
+
 
 @mcp.tool()
 def pgvector_status() -> dict:
-    """Check pgvector extension and project knowledge-table availability."""
-    with psycopg.connect(
-        host=PGHOST, dbname=PGDATABASE, user=PGUSER, password=PGPASSWORD
-    ) as conn:
+    """Check pgvector and the new knowledge/audit tables for the configured project."""
+    with database() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT extversion FROM pg_extension WHERE extname='vector'")
             version = cur.fetchone()
-            cur.execute("""
-                SELECT to_regclass('public.ai_knowledge')
-            """)
-            table = cur.fetchone()[0]
-    return {"database": PGDATABASE, "pgvector": version[0] if version else None,
-            "knowledge_table": str(table) if table else None,
-            "project_key": PROJECT_KEY}
+            cur.execute("SELECT to_regclass('public.ai_knowledge_chunks'), to_regclass('public.ai_tool_audit')")
+            knowledge_table, audit_table = cur.fetchone()
+    return {
+        "database": PGDATABASE,
+        "pgvector": version[0] if version else None,
+        "knowledge_table": str(knowledge_table) if knowledge_table else None,
+        "audit_table": str(audit_table) if audit_table else None,
+        "project_key": PROJECT_KEY,
+        "erp_record_tools": "disabled_pending_delegated_authorization",
+    }
 
-@mcp.tool()
-def search_knowledge(embedding: list[float], limit: int = 5) -> list:
-    """Search only this project's stored knowledge using a 1536-dimension embedding."""
-    if len(embedding) != 1536:
-        raise ValueError("Embedding must contain exactly 1536 dimensions.")
-    limit = max(1, min(int(limit), 20))
-    vector = "[" + ",".join(str(float(x)) for x in embedding) + "]"
-    with psycopg.connect(
-        host=PGHOST, dbname=PGDATABASE, user=PGUSER, password=PGPASSWORD
-    ) as conn:
-        with conn.cursor() as cur:
-            cur.execute("""
-                SELECT source, content, metadata,
-                       1 - (embedding <=> %s::vector) AS similarity
-                FROM ai_knowledge
-                WHERE project_key = %s
-                ORDER BY embedding <=> %s::vector
-                LIMIT %s
-            """, (vector, PROJECT_KEY, vector, limit))
-            return [
-                {"source": r[0], "content": r[1],
-                 "metadata": r[2], "similarity": float(r[3])}
-                for r in cur.fetchall()
-            ]
-
-@mcp.tool()
-def store_knowledge(source: str, content: str,
-                    embedding: list[float]) -> dict:
-    """Store supplied text and its embedding in this project's isolated knowledge space."""
-    if len(embedding) != 1536:
-        raise ValueError("Embedding must contain exactly 1536 dimensions.")
-    if not content.strip() or len(content) > 20000:
-        raise ValueError("Content must be between 1 and 20000 characters.")
-    vector = "[" + ",".join(str(float(x)) for x in embedding) + "]"
-    with psycopg.connect(
-        host=PGHOST, dbname=PGDATABASE, user=PGUSER, password=PGPASSWORD
-    ) as conn:
-        with conn.cursor() as cur:
-            cur.execute("""
-                INSERT INTO ai_knowledge(project_key, source, content, embedding)
-                VALUES (%s, %s, %s, %s::vector) RETURNING id
-            """, (PROJECT_KEY, source[:250], content, vector))
-            row_id = cur.fetchone()[0]
-    return {"stored": True, "id": row_id, "project_key": PROJECT_KEY}
 
 if __name__ == "__main__":
     mcp.run()
