@@ -50,7 +50,7 @@ for path in ROOT.rglob("*.xml"):
 dockerfile = ROOT / "ai-platform/mcp/Dockerfile"
 if dockerfile.exists():
     docker_text = dockerfile.read_text(encoding="utf-8")
-    if "\\nUSER app" not in docker_text:
+    if "USER app" not in docker_text:
         errors.append("MCP Dockerfile must switch to the unprivileged 'app' user.")
     if "COPY --chown=app:app server.py knowledge.py ./" not in docker_text:
         errors.append("MCP application files must be owned by the unprivileged app user.")
@@ -78,7 +78,7 @@ for path in active_docs:
 
 if errors:
     print("PORTABILITY CHECK FAILED")
-    print("\\n".join(f"- {e}" for e in errors))
+    print("\n".join(f"- {e}" for e in errors))
     sys.exit(1)
 
 print(f"PORTABILITY CHECK PASSED: {len(REQUIRED)} required paths, Odoo manifests, XML files, MCP image hardening and active documentation checked.")
