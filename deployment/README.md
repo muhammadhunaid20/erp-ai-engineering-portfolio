@@ -1,92 +1,61 @@
-# Shared AI ERP development infrastructure
+# Optional shared AI services
 
-This repository uses one shared Ollama service for Odoo 20, ERPNext 15,
-ERPNext 16, and the MCP platform.
+This directory deploys reusable AI infrastructure. It does **not** install Odoo, ERPNext, or any other standard ERP platform.
+
+ERP adapters in `applications/` are installed into an existing, separately managed ERP environment. You may use an existing AI provider instead of deploying the local services described here.
 
 ## Requirements
 
-- Docker Engine with Docker Compose v2
 - Git
-- Sufficient disk space for Docker images and AI models
+- Docker Engine and Docker Compose v2
+- Bash (for the bootstrap script)
+- Disk space for the Ollama image and model weights
 
-## 1. Configure Odoo
+## Start one shared Ollama service
 
 From the repository root:
 
-    cp deployment/.env.example deployment/.env
-    chmod 600 deployment/.env
+```bash
+./deployment/start-ai-services.sh
+```
 
-Edit deployment/.env and set a unique strong POSTGRES_PASSWORD.
-Never commit deployment/.env.
+The script creates/reuses the `ai_shared` Docker network and `ollama_data` named volume, starts one Ollama container, waits for its API to become ready, and pulls:
 
-## 2. Start shared Ollama
+- `qwen2.5:1.5b` — development chat model
+- `nomic-embed-text` — embeddings model
 
-Run:
+Model downloads are stored in the Docker volume, not in Git. Re-running the script reuses the volume and already-downloaded model layers.
 
-    ./deployment/start-ai-services.sh
+The default endpoint for containers attached to `ai_shared` is `http://ollama:11434`. The endpoint must be reachable from the ERP backend, not merely from a browser. For an existing ERP deployment, attach only its backend service to the shared network using your deployment's normal change process. Do not create a second Ollama instance for each ERP adapter.
 
-This creates the shared Docker network and persistent model volume if missing,
-starts one Ollama container, and downloads:
+## Existing ERP installation
 
-- qwen2.5:1.5b
-- nomic-embed-text
+1. Confirm the installed ERP major version.
+2. Follow the matching adapter README under `applications/erpnext/` or `applications/odoo/`.
+3. Mount, copy, or install only the adapter directory into the existing platform's supported addon/app path.
+4. Restart/reload the existing ERP using its normal operational procedure.
+5. Configure the provider endpoint in the ERP adapter's settings.
+6. Test with a non-production account and database.
 
-Ollama is available to containers on ai_shared at:
+The optional development Compose file at `deployment/compose.yaml` is a disposable Odoo 20 integration harness only. It is not required to install the addon into an existing Odoo deployment and must not be used to replace or modify an existing production stack.
 
-    http://ollama:11434
+## Verify shared AI services
 
-## 3. Start Odoo 20
+```bash
+docker compose -f deployment/ai-services.compose.yaml ps
+docker exec ollama ollama list
+docker network inspect ai_shared
+```
 
-Run:
+From an attached backend container, verify that `http://ollama:11434/api/tags` is reachable. Test real inference and user-level ERP permissions separately.
 
-    docker compose --env-file deployment/.env -f deployment/compose.yaml config --quiet
-    docker compose --env-file deployment/.env -f deployment/compose.yaml up -d
-    docker compose --env-file deployment/.env -f deployment/compose.yaml ps
+## Configuration and secrets
 
-Odoo is available at http://localhost:8069.
-The addon is mounted from applications/odoo/ai_odoo20.
+- The local Ollama service does not require an API key by default.
+- Cloud-provider credentials belong in the ERP adapter's supported secret configuration, not in source control.
+- Keep local `.env` files, credentials, database dumps, filestores and private business data out of Git.
+- Do not expose Ollama's unauthenticated API directly to the public internet.
 
-PostgreSQL and Odoo filestore persist in Docker named volumes.
+## Reproducibility boundaries
 
-## 4. ERPNext 15 and 16
-
-Install each addon into its matching Frappe bench using its application README.
-The ERPNext backend container must be connected to the external Docker network
-ai_shared to use the shared Ollama service.
-
-Configure the appropriate site setting:
-
-    http://ollama:11434
-
-Do not create another Ollama container for either ERPNext version.
-
-## 5. MCP platform
-
-Copy mcp-platform/.env.example to mcp-platform/.env and configure credentials.
-The MCP process must run somewhere that can resolve its configured database,
-Odoo, and Ollama endpoints. The example Docker service names only work when
-the MCP process shares the relevant Docker network.
-
-Apply the documented SQL migration to the intended database before using
-knowledge tools. Review database roles, RLS policies, and actor/company
-authorization before production use.
-
-## 6. Verify
-
-    docker compose -f deployment/ai-services.compose.yaml ps
-    docker exec ollama ollama list
-    curl -s -o /dev/null -w "Odoo HTTP %{http_code}\n" http://localhost:8069/web/login
-
-Test provider inference and user-level ERP permissions separately.
-
-## Fresh laptop
-
-Clone this repository, install Docker, create deployment/.env from its example,
-then run the shared AI bootstrap and Odoo commands above. Install ERPNext 15
-and 16 into their respective Frappe environments as documented in each addon.
-
-Database contents and Odoo filestore are local runtime data, not source-code
-deliverables. Ollama models are downloaded into the persistent ollama_data
-volume and are not stored in Git.
-
-Never commit credentials, local .env files, database dumps, or private data.
+The Compose file pins the Ollama image to a release tag, while model tags identify the model versions requested from Ollama. For strict archival reproducibility, record the resolved image digest and model manifest digest used by a release. Docker volumes and model weights are machine-local runtime artifacts and are intentionally not copied through Git.
