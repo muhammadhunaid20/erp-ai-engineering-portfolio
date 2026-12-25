@@ -6,21 +6,22 @@ REQUIRED = [
     "README.md",
     "ai-platform/mcp/server.py",
     "ai-platform/mcp/Dockerfile",
-    "deployment/templates/odoo/compose.yaml",
+    "deployment/ai-services.compose.yaml",
+    "deployment/compose.yaml",
     "applications/odoo/ai_odoo20/__manifest__.py",
 ]
 
 
 def test_required_files_exist():
-    for f in REQUIRED:
-        assert (ROOT / f).exists(), f
+    for path in REQUIRED:
+        assert (ROOT / path).is_file(), path
 
 
 def test_python_files_parse():
-    for p in ROOT.rglob("*.py"):
-        if ".git" in p.parts or "__pycache__" in p.parts:
+    for path in ROOT.rglob("*.py"):
+        if ".git" in path.parts or "__pycache__" in path.parts or ".venv" in path.parts:
             continue
-        ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
+        ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def test_addon_manifest_is_valid():
