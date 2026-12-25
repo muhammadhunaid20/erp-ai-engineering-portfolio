@@ -38,6 +38,7 @@ CREATE INDEX IF NOT EXISTS ai_tool_audit_scope_time_idx
 -- Production deployments must use a non-owner DB role and enable RLS as an
 -- additional defence; never grant the application role BYPASSRLS.
 ALTER TABLE ai_knowledge_chunks ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_knowledge_chunks FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS ai_knowledge_project_company_policy ON ai_knowledge_chunks;
 CREATE POLICY ai_knowledge_project_company_policy ON ai_knowledge_chunks
     USING (
@@ -56,6 +57,7 @@ CREATE POLICY ai_knowledge_project_company_policy ON ai_knowledge_chunks
     );
 
 ALTER TABLE ai_tool_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_tool_audit FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS ai_tool_audit_project_policy ON ai_tool_audit;
 CREATE POLICY ai_tool_audit_project_policy ON ai_tool_audit
     USING (project_key = current_setting('app.project_key', true))
