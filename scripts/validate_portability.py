@@ -12,6 +12,7 @@ REQUIRED = [
     "applications/odoo/ai_odoo19/__manifest__.py",
     "applications/odoo/ai_odoo20/__manifest__.py",
     "ai-platform/mcp/Dockerfile",
+    "ai-platform/mcp/.dockerignore",
     "ai-platform/mcp/requirements.txt",
     "ai-platform/mcp/migrations/001_knowledge_and_audit.sql",
     "deployment/ai-services.compose.yaml",
@@ -45,6 +46,22 @@ for path in ROOT.rglob("*.xml"):
     except Exception as exc:
         errors.append(f"Invalid XML {path.relative_to(ROOT)}: {exc}")
 
+# The MCP image must not run as root or receive workstation secrets/caches.
+dockerfile = ROOT / "ai-platform/mcp/Dockerfile"
+if dockerfile.exists():
+    docker_text = dockerfile.read_text(encoding="utf-8")
+    if "\\nUSER app" not in docker_text:
+        errors.append("MCP Dockerfile must switch to the unprivileged 'app' user.")
+    if "COPY --chown=app:app server.py knowledge.py ./" not in docker_text:
+        errors.append("MCP application files must be owned by the unprivileged app user.")
+
+dockerignore = ROOT / "ai-platform/mcp/.dockerignore"
+if dockerignore.exists():
+    ignore_text = dockerignore.read_text(encoding="utf-8")
+    for pattern in (".env", ".venv/", "__pycache__/", ".git/"):
+        if pattern not in ignore_text:
+            errors.append(f"MCP .dockerignore must exclude {pattern}")
+
 active_docs = [
     ROOT / "Makefile",
     ROOT / "README.md",
@@ -61,8 +78,8 @@ for path in active_docs:
 
 if errors:
     print("PORTABILITY CHECK FAILED")
-    print("\n".join(f"- {e}" for e in errors))
+    print("\\n".join(f"- {e}" for e in errors))
     sys.exit(1)
 
-print(f"PORTABILITY CHECK PASSED: {len(REQUIRED)} required paths, Odoo manifests, XML files and active documentation checked.")
+print(f"PORTABILITY CHECK PASSED: {len(REQUIRED)} required paths, Odoo manifests, XML files, MCP image hardening and active documentation checked.")
 print("This is a static repository check; it does not certify runtime compatibility with an ERP installation.")
