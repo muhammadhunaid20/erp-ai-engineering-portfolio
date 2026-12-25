@@ -1,108 +1,68 @@
-# AI ERP Engineering Portfolio
+# AI & Enterprise Engineering Portfolio
 
-A hands-on engineering portfolio for native AI extensions to Odoo and ERPNext. The goal is to connect real ERP workflows with AI capabilities while preserving ERP authorization, deterministic business rules and human oversight.
+A practical engineering portfolio demonstrating the design, development, integration, deployment, and operation of AI-enabled enterprise applications and supporting platforms.
 
-## Featured working evidence
+## Engineering Domains
 
-### AI Odoo 20 — development beta
+| Domain | Scope |
+|---|---|
+| AI Applications & Enterprise Software | ERP integrations, AI assistants, business applications and reusable components |
+| AI Platform Engineering | LLM providers, RAG, embeddings, vector databases, MCP, agents and evaluations |
+| Platform & DevOps Engineering | Docker, CI/CD, automation, testing and release management |
+| Infrastructure & Cloud Engineering | Linux, networking, databases, containers, cloud and infrastructure automation |
+| Security & Reliability Engineering | RBAC, access control, guardrails, audit, monitoring, backup and recovery |
 
-[Application source](applications/odoo/ai_odoo20/) · [Setup guide](applications/odoo/ai_odoo20/README.md)
+## Applications
 
-The strongest current ERP application demonstration. The Odoo 20 test environment has exercised the administrator provider setup, Ollama/OpenAI/Anthropic adapters, a real inference connection test and the chatbot integration. The addon is a development beta, not production-certified. See the application README for prerequisites, security caveats and known limitations.
+The AI ERP application family currently includes:
 
-### AI Odoo 20 Payroll — application foundation
+- **AI ERPNext 15**
+- **AI ERPNext 16**
+- **AI Odoo 19**
+- **AI Odoo 20**
 
-[Application source](applications/odoo/ai_odoo20_payroll/) · [Setup and workflow guide](applications/odoo/ai_odoo20_payroll/README.md)
+These are version-specific integrations for existing ERP installations. They are not replacements for the underlying ERP platforms.
 
-An independent Odoo 20 Community payroll foundation covering salary categories and rules, structures, employment agreements, payroll runs, payslip generation and review/approval workflows. Accounting posting, statutory localization, attendance integrations and production certification are not included in the current foundation.
+Additional applications and reusable components are maintained under `applications/`.
 
-### AI Payroll Verification Agent — working prototype
+## Repository Structure
 
-[Separate project repository](https://github.com/muhammadhunaid20/ai-payroll-verification-agent)
+```text
+applications/          Enterprise applications and ERP integrations
+ai-platform/           Shared AI capabilities and services
+platform-devops/       CI/CD, Docker and automation
+infrastructure-cloud/  Infrastructure and deployment foundations
+security-reliability/  Security, monitoring and reliability
+deployment/            Deployment configurations and templates
+tests/                 Automated and compatibility tests
+scripts/               Setup, diagnostics and maintenance scripts
+docs/                  Architecture, installation and operations guides
+.github/workflows/     GitHub automation
+## Engineering Principles
 
-A Python and OpenRouter-powered prototype integrating Google Sheets for payroll validation, discrepancy identification and human-reviewed corrections. It is separate from the Odoo payroll addon.
+- Portable and reproducible deployments.
+- Reusable components instead of unnecessary duplication.
+- Compatibility with existing enterprise platforms.
+- Explicit configuration and environment-based secrets.
+- Least-privilege access and permission-aware AI operations.
+- Automated testing and documented operational procedures.
 
-## AI ERP product family
+## Getting Started
 
-Four native, version-specific ERP applications are maintained in this repository. They are at different maturity levels; they should not be presented as equally complete.
+1. Review application-specific README files under `applications/`.
+2. Review deployment instructions under `deployment/`.
+3. Use `.env.example` files as configuration templates.
+4. Keep credentials and private environment files out of version control.
+5. Follow documented setup and testing procedures.
 
-| Product | Current status | Evidence / next validation |
-|---|---|---|
-| **AI Odoo 20** | <strong>Development beta</strong> | Provider setup, real inference test and chatbot exercised in an Odoo 20 test environment. Broader permission, multi-company and production validation remain. |
-| **AI ERPNext 16** | Alpha | App foundation and local Ollama chat tested; clean-install, upgrade and full permission coverage remain. |
-| **AI ERPNext 15** | Alpha | App/API foundation and basic checks documented; live model validation and broader permission testing remain. |
-| **AI Odoo 19** | Alpha | Addon/workspace foundation with static checks; runtime chatbot and provider inference are not established. |
+## Documentation
 
-See [PRODUCT-STATUS.md](PRODUCT-STATUS.md) for the detailed implementation boundaries and release gates, and [PRODUCTS.md](PRODUCTS.md) for the product catalogue.
+See `docs/` for architecture, installation, deployment, security and operations documentation.
 
-## Architecture at a glance
+## Status
 
-```mermaid
-flowchart LR
-    U[Authenticated ERP user] --> UI[Native ERP assistant UI]
-    UI --> AD[Version-specific ERP adapter]
-    AD --> AUTH[ERP-native authorization and record rules]
-    AUTH --> CTX[Allowlisted business context]
-    CTX --> AI[Provider / agent orchestration]
-    AI --> LLM[Configured LLM provider]
-    AI -. future capability .-> RAG[RAG and pgvector]
-    AI -. future capability .-> MCP[Controlled MCP tools]
-    AI --> RESP[Evidence-based response]
-    RESP --> U
-    AI --> HUMAN[Human approval for consequential actions]
-    HUMAN --> ERP[ERP workflow / authorized operation]
-```
+This portfolio is an evolving engineering workspace. Components may have different implementation and testing maturity. Refer to their documentation and test results before production use.
 
-The diagram is a target interaction model, not a claim that every component is implemented. RAG, pgvector and MCP remain roadmap capabilities unless a product's status document explicitly confirms implementation and testing. ERP-native authorization must be enforced before any business data is exposed to an AI provider.
+## License
 
-## Technology and engineering areas
-
-- **ERP:** Odoo, ERPNext, Frappe
-- **Programming and integration:** Python, SQL, REST APIs
-- **AI:** LLM integrations, assistants, tool calling, RAG, embeddings, vector search, MCP
-- **Data and infrastructure:** PostgreSQL, pgvector (planned integration), Docker, Linux, Git and GitHub
-- **Enterprise controls:** RBAC, permission-aware retrieval, guardrails, human-in-the-loop workflows, evaluation and auditability
-
-## Engineering principles
-
-1. Extend existing ERP platforms through native application mechanisms.
-2. Treat ERP authentication, record rules and company boundaries as authoritative.
-3. Use deterministic logic for financial and operational calculations.
-4. Keep consequential writes behind explicit authorization and human approval.
-5. Test installation, upgrades, provider failures and access boundaries before release.
-6. Distinguish implemented, tested, prototype, in-progress and planned capabilities.
-7. Use synthetic data in public demonstrations; never commit credentials or confidential records.
-
-## Repository map
-
-- `applications/odoo/` — AI Odoo 19, AI Odoo 20 and AI Odoo 20 Payroll.
-- `applications/erpnext/` — AI ERPNext 15 and AI ERPNext 16.
-- `docs/architecture/` — architecture and engineering design.
-- `tests/` — Python contract, provider-adapter and smoke tests.
-- `.github/workflows/` — continuous integration checks.
-- `deployment/` — local development deployment configuration.
-
-## Getting started
-
-Choose the exact ERP version and read its application README before installation. For AI Odoo 20, start with [the installation and provider configuration guide](applications/odoo/ai_odoo20/README.md). Use a disposable test database, a least-privilege test user and synthetic records. Do not install alpha/beta software in production.
-
-Run the repository's current automated checks from the repository root:
-
-```bash
-python3 -m pip install pytest
-python3 -m pytest -q tests
-```
-
-These tests are not a substitute for running the addon inside each supported ERP version. Container and ERP runtime checks must be performed separately.
-
-## Validation and roadmap
-
-- [Product status and release gates](PRODUCT-STATUS.md)
-- [Architecture design](docs/architecture/SCALABLE-ERP-AI-PLATFORM.md)
-- [Engineering validation strategy](docs/ENGINEERING-VALIDATION.md)
-
-The roadmap includes permission-aware document ingestion, RAG, embeddings, pgvector retrieval, MCP integrations, broader ERP-specific security tests, evaluations, audit trails and operational monitoring. Each item will be marked implemented only when code and repeatable test evidence exist.
-
----
-
-**Portfolio:** [github.com/muhammadhunaid20](https://github.com/muhammadhunaid20) · **LinkedIn:** [linkedin.com/in/muhammadhunaid](https://www.linkedin.com/in/muhammadhunaid/)
+See individual application and component directories for their applicable licenses.
