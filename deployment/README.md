@@ -1,99 +1,92 @@
-# Odoo 20 AI development stack
+# Shared AI ERP development infrastructure
 
-This Compose project is the reproducible local development stack for the
-Odoo 20 addon, PostgreSQL with pgvector, and one shared Ollama service.
+This repository uses one shared Ollama service for Odoo 20, ERPNext 15,
+ERPNext 16, and the MCP platform.
 
-## 1. Configure secrets
+## Requirements
+
+- Docker Engine with Docker Compose v2
+- Git
+- Sufficient disk space for Docker images and AI models
+
+## 1. Configure Odoo
 
 From the repository root:
 
-```bash
-cp deployment/.env.example deployment/.env
-chmod 600 deployment/.env
-```
+    cp deployment/.env.example deployment/.env
+    chmod 600 deployment/.env
 
-Edit `deployment/.env` and set a unique strong `POSTGRES_PASSWORD`.
-The real `.env` file is ignored by Git. Never commit passwords, API keys,
-database dumps, or provider credentials.
+Edit deployment/.env and set a unique strong POSTGRES_PASSWORD.
+Never commit deployment/.env.
 
-## 2. Start the services
+## 2. Start shared Ollama
 
-Run from the repository root:
+Run:
 
-```bash
-docker compose --env-file deployment/.env -f deployment/compose.yaml config --quiet
-docker compose --env-file deployment/.env -f deployment/compose.yaml up -d
-docker compose --env-file deployment/.env -f deployment/compose.yaml ps
-```
+    ./deployment/start-ai-services.sh
 
-Services:
-- `web`: Odoo 20 at http://localhost:8069
-- `db`: PostgreSQL 16 with pgvector image
-- `ollama`: private Docker-network Ollama endpoint at http://ollama:11434
+This creates the shared Docker network and persistent model volume if missing,
+starts one Ollama container, and downloads:
 
-The addon is bind-mounted from `applications/odoo/ai_odoo20`; source changes
-are therefore reflected in the container. PostgreSQL, Odoo filestore, and
-Ollama models persist in named Docker volumes.
+- qwen2.5:1.5b
+- nomic-embed-text
 
-## 3. Download models once
+Ollama is available to containers on ai_shared at:
 
-```bash
-docker compose --env-file deployment/.env -f deployment/compose.yaml exec ollama ollama pull qwen2.5:1.5b
-docker compose --env-file deployment/.env -f deployment/compose.yaml exec ollama ollama pull nomic-embed-text
-```
+    http://ollama:11434
 
-The chat model and embedding model serve different purposes. The embedding
-model must remain compatible with the database's `VECTOR(768)` column.
+## 3. Start Odoo 20
 
-## 4. Configure Odoo
+Run:
 
-Install the `AI Odoo 20 App` addon. As an Odoo system administrator, open
-**AI Odoo 20 App → AI Setup** and select Ollama:
-- Endpoint: `http://ollama:11434`
-- Chat model: `qwen2.5:1.5b`
+    docker compose --env-file deployment/.env -f deployment/compose.yaml config --quiet
+    docker compose --env-file deployment/.env -f deployment/compose.yaml up -d
+    docker compose --env-file deployment/.env -f deployment/compose.yaml ps
 
-Use **Test Connection** to save the provider settings after a successful
-inference request.
+Odoo is available at http://localhost:8069.
+The addon is mounted from applications/odoo/ai_odoo20.
 
-The RAG retrieval defaults are:
-- `ai_odoo20.rag_ollama_url`: `http://ollama:11434`
-- `ai_odoo20.embedding_model`: `nomic-embed-text`
-- `ai_odoo20.rag_project_key`: `project_a`
+PostgreSQL and Odoo filestore persist in Docker named volumes.
 
-These are Odoo database system parameters, not Docker environment variables.
-They can be overridden by an Odoo administrator through a controlled
-configuration procedure. The retrieval query uses the current Odoo database
-transaction and current company context.
+## 4. ERPNext 15 and 16
 
-## 5. PostgreSQL and MCP
+Install each addon into its matching Frappe bench using its application README.
+The ERPNext backend container must be connected to the external Docker network
+ai_shared to use the shared Ollama service.
 
-The Compose database service is reachable to sibling containers as `db`.
-The MCP server is intentionally not started as a public network service:
-it uses stdio transport and should be launched by a trusted MCP host. Configure
-its local `mcp-platform/.env` from `.env.example`, using the actual database
-credentials and service DNS appropriate to where the MCP process runs.
+Configure the appropriate site setting:
 
-Apply `mcp-platform/migrations/001_knowledge_and_audit.sql` to the intended
-Odoo AI database before using the knowledge tools. Do not assume the schema
-or RLS is production-hardened: production requires a non-owner database role,
-tested RLS policies, secret management, and verified actor/company context.
+    http://ollama:11434
 
-## 6. Verify runtime
+Do not create another Ollama container for either ERPNext version.
 
-```bash
-docker compose --env-file deployment/.env -f deployment/compose.yaml ps
-docker compose --env-file deployment/.env -f deployment/compose.yaml logs --tail=100 db web ollama
-docker compose --env-file deployment/.env -f deployment/compose.yaml exec ollama ollama list
-```
+## 5. MCP platform
 
-For a complete application check, sign in to Odoo, test the provider connection,
-then send a chatbot question whose answer is present in an approved knowledge
-chunk. Also test with a non-administrator user and confirm that no unauthorized
-ERP records are disclosed.
+Copy mcp-platform/.env.example to mcp-platform/.env and configure credentials.
+The MCP process must run somewhere that can resolve its configured database,
+Odoo, and Ollama endpoints. The example Docker service names only work when
+the MCP process shares the relevant Docker network.
 
-## Important credential rotation note
+Apply the documented SQL migration to the intended database before using
+knowledge tools. Review database roles, RLS policies, and actor/company
+authorization before production use.
 
-If a database password was previously committed to Git, changing the Compose
-file does not rotate the password in an existing PostgreSQL data volume.
-Rotate the PostgreSQL role password and update the local `deployment/.env`
-to the same new value. Treat any previously committed password as exposed.
+## 6. Verify
+
+    docker compose -f deployment/ai-services.compose.yaml ps
+    docker exec ollama ollama list
+    curl -s -o /dev/null -w "Odoo HTTP %{http_code}\n" http://localhost:8069/web/login
+
+Test provider inference and user-level ERP permissions separately.
+
+## Fresh laptop
+
+Clone this repository, install Docker, create deployment/.env from its example,
+then run the shared AI bootstrap and Odoo commands above. Install ERPNext 15
+and 16 into their respective Frappe environments as documented in each addon.
+
+Database contents and Odoo filestore are local runtime data, not source-code
+deliverables. Ollama models are downloaded into the persistent ollama_data
+volume and are not stored in Git.
+
+Never commit credentials, local .env files, database dumps, or private data.
