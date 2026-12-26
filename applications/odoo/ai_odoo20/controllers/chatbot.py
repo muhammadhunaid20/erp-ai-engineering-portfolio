@@ -53,9 +53,13 @@ class AIOdoo20ChatController(http.Controller):
         # Knowledge retrieval is separate from ERP records. ERP data continues
         # to be fetched only through the authenticated user's Odoo ORM access.
         try:
-            knowledge_context = search_knowledge(request.env, prompt)
-        except KnowledgeRAGError as exc:
-            _logger.warning("Knowledge retrieval unavailable: %s", exc)
+            # Include configuration reads as well as vector SQL in this
+            # boundary. In Odoo 20, ir.config_parameter uses get_str(); any
+            # optional RAG failure must roll back before provider lookup.
+            with request.env.cr.savepoint():
+                knowledge_context = search_knowledge(request.env, prompt)
+        except Exception as exc:
+            _logger.warning("Knowledge retrieval unavailable; continuing without RAG: %s", exc)
             knowledge_context = []
             erp_context.setdefault("limitations", []).append(
                 "Knowledge retrieval is temporarily unavailable."
