@@ -75,7 +75,7 @@ def search_knowledge(env, query, limit=4):
         )
         env.cr.execute(
             """
-            SELECT source, content,
+            SELECT id, source, chunk_index, content,
                    1 - (embedding <=> %s::vector) AS similarity
             FROM ai_knowledge_chunks
             WHERE project_key = %s
@@ -92,9 +92,11 @@ def search_knowledge(env, query, limit=4):
 
     return [
         {
-            "source": row[0],
-            "content": row[1],
-            "similarity": round(float(row[2]), 4),
+            "id": row[0],
+            "source": row[1],
+            "chunk_index": row[2],
+            "content": row[3],
+            "similarity": round(float(row[4]), 4),
         }
         for row in rows
     ]
