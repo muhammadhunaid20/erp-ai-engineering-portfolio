@@ -34,7 +34,10 @@ def validate_ai_response(answer, knowledge_context=None):
     citations = list(_CITATION_RE.finditer(answer))
     if re.search(r"\[source:", answer, re.IGNORECASE) and not citations:
         raise AIResponseValidationError("AI response contains a malformed source citation.")
-    if re.search(r"\bsource\b.{0,160}\bchunk(?:_index)?\b", answer, re.IGNORECASE) and not citations:
+    if (
+        re.search(r"\bsource\s*:", answer, re.IGNORECASE)
+        or re.search(r"\bchunk_index\b", answer, re.IGNORECASE)
+    ) and not citations:
         raise AIResponseValidationError("AI response must use the verifiable source citation format.")
 
     for citation in citations:
