@@ -18,7 +18,7 @@ class MCPBoundaryTests(unittest.TestCase):
         self.assertIn("WHERE project_key=%s", source)
         self.assertIn("company_id IS NULL AND shared_approved IS TRUE", source)
         self.assertIn("company_id = %s AND %s IS NOT NULL", source)
-        self.assertIn("limit must be between 1 and 20", source)
+        self.assertIn("limit must be an integer between 1 and 20", source)
 
     def test_audit_schema_and_smoke_dataset_exist(self):
         migration = (ROOT / "ai-platform/mcp/migrations/001_knowledge_and_audit.sql").read_text()
