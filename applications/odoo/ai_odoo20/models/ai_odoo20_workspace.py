@@ -240,8 +240,8 @@ class AIOdoo20Workspace(models.Model):
             try:
                 rec.response = provider.generate(rec.prompt, system=system)
             except LLMError as exc:
-                _logger.warning("LLM call failed for workspace %s: %s", rec.id, exc)
-                raise UserError(_("AI request failed: %s") % exc) from exc
+                _logger.warning("LLM call failed for workspace %s (%s)", rec.id, type(exc).__name__)
+                raise UserError(_("AI assistant is temporarily unavailable. Check the provider configuration or contact an administrator.")) from exc
             rec.state = "completed"
 
     def action_reset_draft(self):
