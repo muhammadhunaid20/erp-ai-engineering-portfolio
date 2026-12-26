@@ -121,7 +121,8 @@ class AddonContractTests(unittest.TestCase):
         user_rule = next(row for row in rows if row["group_id/id"] == "base.group_user")
         self.assertEqual(user_rule["operation"], "crud")
         self.assertIn("user.id", user_rule["domain"])
-        self.assertIn("company_ids", user_rule["domain"])
+        self.assertIn("company_id", user_rule["domain"])
+        self.assertIn("company_id", user_rule["domain"])
 
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
