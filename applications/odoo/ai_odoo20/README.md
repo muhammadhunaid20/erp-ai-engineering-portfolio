@@ -112,6 +112,14 @@ unset ODOO_PASSWORD
 
 The runner authenticates through Odoo JSON-RPC and tests greeting latency, active-company/access context, reporting-date limitations, and safe Trial Balance versus Stock Balance handling. It appends responses to `odoo20-chat-results.jsonl`; treat that file as confidential and never commit it. It does not prove ACL/record-rule isolation or live RAG relevance; those require the dedicated evaluation fixtures and multi-user tests.
 
+## Milestone 1 scope boundaries
+
+- This adapter targets Odoo 20 Community. Enterprise-specific modules and behavior are not certified.
+- Payroll, payslip, wage, and salary queries are explicitly out of scope. The Community adapter does not query or infer Enterprise Payroll data.
+- A complete Trial Balance versus Stock Balance/Inventory Valuation reconciliation is not claimed. The assistant must not calculate totals from bounded ORM samples; it returns a clear limitation until complete, comparable report-engine results are available.
+- Greetings and these known out-of-scope intents use deterministic responses; ordinary operational questions do not invoke RAG embeddings unless they are knowledge/documentation questions.
+- Inventory diagnostics are bounded, read-only review candidates. They do not post, repair, or reconcile accounting entries.
+
 ## Verification
 
 The Milestone 1 CI installs this addon into a disposable Odoo 20 database only. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing. The optional browser harness preflight is unit-tested in CI; the real browser run remains an operator acceptance step.
