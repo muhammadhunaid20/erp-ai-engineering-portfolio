@@ -31,7 +31,24 @@ class AIOdoo20ChatController(http.Controller):
             return {"error": "Please keep each message under 4,000 characters."}
 
         workspace = request.env["ai.odoo20.workspace"]
-        erp_context = workspace._get_authorized_erp_context(prompt)
+        try:
+            # Keep the complete ERP-context stage isolated as a final safety
+            # boundary. A failed optional data query must never poison the
+            # transaction used to load provider settings or return the answer.
+            with request.env.cr.savepoint():
+                erp_context = workspace._get_authorized_erp_context(prompt)
+        except Exception:
+            _logger.exception(
+                "Authorized ERP context retrieval failed safely for user_id=%s",
+                request.env.uid,
+            )
+            erp_context = {
+                "requesting_user": request.env.user.display_name,
+                "current_company": request.env.company.display_name,
+                "security": "No business records were included because retrieval failed.",
+                "records": [],
+                "limitations": ["ERP data retrieval is temporarily unavailable."],
+            }
 
         # Knowledge retrieval is separate from ERP records. ERP data continues
         # to be fetched only through the authenticated user's Odoo ORM access.
