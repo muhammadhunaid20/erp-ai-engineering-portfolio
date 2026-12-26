@@ -15,6 +15,17 @@ _logger = logging.getLogger(__name__)
 
 class AIOdoo20ChatController(http.Controller):
 
+    @staticmethod
+    def _audit_event(action, decision, reason_code, request_id, conversation_id=None):
+        """Record decision metadata only; never persist prompts, answers or secrets."""
+        request.env["ai.odoo20.audit"].create({
+            "action": action,
+            "decision": decision,
+            "reason_code": reason_code,
+            "request_id": request_id,
+            "conversation_id": conversation_id,
+        })
+
     @http.route(
         "/ai_odoo20/chat",
         type="jsonrpc",
@@ -40,6 +51,7 @@ class AIOdoo20ChatController(http.Controller):
         except (ValueError, AttributeError):
             return {"error": "Invalid conversation identifier."}
 
+        request_id = str(uuid.uuid4())
         workspace = request.env["ai.odoo20.workspace"]
         # Screen titles are optional, untrusted display metadata only. They never
         # select models, alter ORM domains, or grant access to ERP records.
@@ -92,11 +104,19 @@ class AIOdoo20ChatController(http.Controller):
             answer = provider.generate(prompt, system=system)
         except (LLMError, UserError) as exc:
             _logger.warning(
-                "AI chat request failed for user_id=%s (%s)",
+                "AI chat request failed for user_id=%s request_id=%s (%s)",
                 request.env.uid,
+                request_id,
                 type(exc).__name__,
             )
-            raise UserError("AI assistant is temporarily unavailable. Check the provider configuration or contact an administrator.") from exc
+            self._audit_event(
+                "chat", "error", "provider_unavailable", request_id, conversation_id
+            )
+            return {
+                "error": "AI assistant is temporarily unavailable. Check the provider configuration or contact an administrator.",
+                "conversation_id": conversation_id,
+                "request_id": request_id,
+            }
 
         # Persist each completed turn as a private workspace record. The existing
         # ACL/domain restricts reads to its owner and allowed companies; no sudo.
@@ -107,7 +127,16 @@ class AIOdoo20ChatController(http.Controller):
             "response": answer,
             "state": "completed",
         })
-        return {"answer": answer, "conversation_id": conversation_id}
+        self._audit_event(
+            "chat", "allowed",
+            "completed_with_rag_unavailable" if not knowledge_context else "completed",
+            request_id, conversation_id,
+        )
+        return {
+            "answer": answer,
+            "conversation_id": conversation_id,
+            "request_id": request_id,
+        }
 
     @http.route(
         "/ai_odoo20/history",
@@ -156,6 +185,10 @@ class AIOdoo20ChatController(http.Controller):
             order="id desc",
         )
         rows.reverse()
+        self._audit_event(
+            "history_read", "allowed", "conversation_history_returned",
+            str(uuid.uuid4()), conversation_id,
+        )
         return {
             "conversation_id": conversation_id,
             "messages": [
@@ -189,4 +222,9 @@ class AIOdoo20ChatController(http.Controller):
         ])
         deleted = len(records)
         records.unlink()
+        self._audit_event(
+            "conversation_delete", "allowed",
+            "conversation_deleted" if deleted else "delete_requested",
+            str(uuid.uuid4()), conversation_id,
+        )
         return {"deleted": deleted}
