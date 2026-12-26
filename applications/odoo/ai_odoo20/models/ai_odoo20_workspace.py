@@ -275,6 +275,51 @@ class AIOdoo20Workspace(models.Model):
 
         return result
 
+    def _get_recent_conversations(self, limit=20):
+        """List bounded conversation metadata through the caller's ACLs and active company."""
+        if not isinstance(limit, int) or isinstance(limit, bool):
+            limit = 20
+        limit = max(1, min(limit, 20))
+        domain = [
+            ("state", "=", "completed"),
+            ("prompt", "!=", False),
+            ("response", "!=", False),
+            ("company_id", "=", self.env.company.id),
+        ]
+        rows = self.search_read(
+            domain,
+            fields=["conversation_id", "name", "create_date"],
+            limit=500,
+            order="id desc",
+        )
+        grouped = {}
+        for row in rows:
+            conversation_id = row.get("conversation_id")
+            if not conversation_id:
+                continue
+            summary = grouped.setdefault(conversation_id, {
+                "id": conversation_id,
+                "name": row.get("name") or "Untitled conversation",
+                "last_message_at": row.get("create_date"),
+                "turn_count": 0,
+                "first_record_id": row["id"],
+            })
+            summary["turn_count"] += 1
+            if row["id"] < summary["first_record_id"]:
+                summary["first_record_id"] = row["id"]
+                summary["name"] = row.get("name") or "Untitled conversation"
+            if (row.get("create_date") or "") > (summary.get("last_message_at") or ""):
+                summary["last_message_at"] = row.get("create_date")
+
+        conversations = sorted(
+            grouped.values(),
+            key=lambda item: item.get("last_message_at") or "",
+            reverse=True,
+        )[:limit]
+        for item in conversations:
+            item.pop("first_record_id", None)
+        return {"conversations": conversations, "truncated": len(rows) == 500}
+
     def action_generate_response(self):
         for rec in self:
             if not rec.prompt:
