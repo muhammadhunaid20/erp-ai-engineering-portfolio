@@ -48,7 +48,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Floating chatbot launcher and panel registered in the backend main-components registry.
 - Authenticated chat and history JSON-RPC endpoints; the history endpoint never elevates privileges.
 - Completed chat turns persisted in the private workspace model.
-- Chat turns are grouped into per-user, per-company conversations; the latest conversation resumes on open, and users can start a new conversation or delete the current one.
+- Chat turns are grouped into per-user, per-company conversations; the latest conversation resumes on open, users can browse and resume recent conversations, start a new conversation, and delete the selected conversation. Conversation lists and message history are bounded and disclose when older entries are omitted.
 - Chat, history-read, provider-error, and conversation-deletion decisions write payload-free audit events with actor, active company, project, action, decision, reason code, request ID, and optional conversation ID. Audit records are read-only and readable only by system administrators.
 - Inventory valuation diagnostics inspect a bounded sample of the active company's stock valuation layers using the authenticated user's ORM access. They identify potential unlinked valuation layers and linked journal entries that are not posted; they do not calculate balances, modify records, or claim a complete reconciliation.
 - When the optional OCA `queue_job` module is installed, system administrators can inspect failed and long-running jobs for the active company. Queue diagnostics are read-only and never retry, cancel, or modify jobs.
