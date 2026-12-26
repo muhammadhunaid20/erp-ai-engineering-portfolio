@@ -132,6 +132,14 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('AI assistant is temporarily unavailable.', controller)
         self.assertNotIn('AI assistant is unavailable: %s', controller)
 
+    def test_odoo_rag_validates_bounds_and_embedding_response_shape(self):
+        rag = (ADDON / "models/knowledge_rag.py").read_text()
+        self.assertIn('len(query) > 4000', rag)
+        self.assertIn('not 1 <= limit <= 10', rag)
+        self.assertIn('if not isinstance(result, dict)', rag)
+        self.assertIn('math.isfinite(value)', rag)
+        self.assertIn('Knowledge embedding dimensions are invalid.', rag)
+
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
         self.assertIn("import { Component, proxy } from \"@odoo/owl\";", javascript)
