@@ -64,9 +64,18 @@ pull_with_retry() {
 printf 'Validating disposable Odoo %s runtime harness for %s...\n' "$ODOO_VERSION" "$ODOO_ADDON"
 compose config -q
 # Retry transient registry/network failures before Compose starts the disposable DB.
-pull_with_retry postgres:16
+pull_with_retry pgvector/pgvector:pg16
 pull_with_retry "odoo:$ODOO_VERSION"
 compose up -d --wait db
 printf 'Installing addon and running framework tests (first run downloads the Odoo image)...\n'
 compose run --rm --no-deps odoo-test
-printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s.\n' "$ODOO_ADDON" "$ODOO_VERSION"
+printf 'Applying the shared knowledge schema with the database administrator...\n'
+compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/ai-knowledge-migration.sql
+compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
+  "GRANT SELECT, INSERT, DELETE ON ai_knowledge_chunks TO odoo; \
+   GRANT USAGE, SELECT ON SEQUENCE ai_knowledge_chunks_id_seq TO odoo; \
+   GRANT SELECT, INSERT ON ai_tool_audit TO odoo; \
+   GRANT USAGE, SELECT ON SEQUENCE ai_tool_audit_id_seq TO odoo;"
+printf 'Verifying project/company RLS using the non-superuser Odoo application role...\n'
+compose exec -T db psql -U odoo -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
+printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s; PostgreSQL RLS checks passed.\n' "$ODOO_ADDON" "$ODOO_VERSION"
