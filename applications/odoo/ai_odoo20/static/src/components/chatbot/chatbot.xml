@@ -67,6 +67,9 @@
                     <p t-if="!this.state.conversations.length" class="o_ai_odoo20_conversation_empty">
                         No saved conversations yet.
                     </p>
+                    <p t-if="this.state.conversationsTruncated" class="o_ai_odoo20_conversation_empty">
+                        Showing recent conversations only; older entries may not be listed.
+                    </p>
                     <button
                         t-foreach="this.state.conversations"
                         t-as="conversation"
