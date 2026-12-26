@@ -9,6 +9,7 @@ from odoo.http import request
 from ..models.ai_odoo20_workspace import SYSTEM_PROMPT
 from ..models.llm_provider import LLMError
 from ..models.knowledge_rag import search_knowledge, KnowledgeRAGError
+from ..models.response_guardrails import AIResponseValidationError, validate_ai_response
 
 _logger = logging.getLogger(__name__)
 
@@ -106,6 +107,21 @@ class AIOdoo20ChatController(http.Controller):
         try:
             provider = workspace._get_llm_provider()
             answer = provider.generate(prompt, system=system)
+            answer = validate_ai_response(answer, knowledge_context)
+        except AIResponseValidationError:
+            _logger.warning(
+                "AI response validation failed for user_id=%s request_id=%s",
+                request.env.uid,
+                request_id,
+            )
+            self._audit_event(
+                "chat", "denied", "invalid_model_output", request_id, conversation_id
+            )
+            return {
+                "error": "The assistant could not validate its response. Please retry or ask a narrower question.",
+                "conversation_id": conversation_id,
+                "request_id": request_id,
+            }
         except (LLMError, UserError) as exc:
             _logger.warning(
                 "AI chat request failed for user_id=%s request_id=%s (%s)",
