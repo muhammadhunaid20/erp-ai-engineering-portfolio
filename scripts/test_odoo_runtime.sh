@@ -36,8 +36,13 @@ fi
 docker compose version >/dev/null
 
 PROJECT="ai-odoo-runtime-${ODOO_VERSION//./}"
+ODOO_INIT_MODULES="$ODOO_ADDON"
+if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
+  ODOO_INIT_MODULES="$ODOO_ADDON,stock_account"
+fi
 compose() {
   ODOO_VERSION="$ODOO_VERSION" ODOO_ADDON="$ODOO_ADDON" \
+    ODOO_INIT_MODULES="$ODOO_INIT_MODULES" \
     docker compose --project-name "$PROJECT" -f "$COMPOSE_FILE" "$@"
 }
 cleanup() {
