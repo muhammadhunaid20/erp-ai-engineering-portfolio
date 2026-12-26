@@ -9,6 +9,10 @@ DECLARE
     odoo_is_superuser BOOLEAN;
     odoo_can_bypass BOOLEAN;
     knowledge_owner TEXT;
+    knowledge_rls_enabled BOOLEAN;
+    knowledge_rls_forced BOOLEAN;
+    audit_rls_enabled BOOLEAN;
+    audit_rls_forced BOOLEAN;
     visible_count INTEGER;
 BEGIN
     SELECT rolsuper, rolbypassrls
@@ -25,6 +29,22 @@ BEGIN
      WHERE schemaname = 'public' AND tablename = 'ai_knowledge_chunks';
     IF knowledge_owner = current_user THEN
         RAISE EXCEPTION 'MCP application role must not own the knowledge table';
+    END IF;
+
+    SELECT c.relrowsecurity, c.relforcerowsecurity
+      INTO knowledge_rls_enabled, knowledge_rls_forced
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relname = 'ai_knowledge_chunks';
+    SELECT c.relrowsecurity, c.relforcerowsecurity
+      INTO audit_rls_enabled, audit_rls_forced
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'public' AND c.relname = 'ai_tool_audit';
+
+    IF NOT knowledge_rls_enabled OR NOT knowledge_rls_forced
+       OR NOT audit_rls_enabled OR NOT audit_rls_forced THEN
+        RAISE EXCEPTION 'Both knowledge and audit tables must ENABLE and FORCE row-level security';
     END IF;
 
     SELECT rolsuper, rolbypassrls
