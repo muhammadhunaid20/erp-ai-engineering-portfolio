@@ -64,11 +64,11 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - API keys are masked in the settings interface but stored in Odoo system configuration parameters. This addon does not provide an encrypted secrets vault.
 - Restrict system-administrator access and protect database backups.
 - Do not expose an unauthenticated Ollama endpoint to the public internet.
-- Production database roles, RLS policies, and cross-company isolation require independent hardening and adversarial tests.
+- Apply the shared knowledge migration using a database administrator/owner, not the Odoo application login. The Odoo database role must be non-superuser, have no `BYPASSRLS`, and must not own `ai_knowledge_chunks`; grant it `SELECT` only on that table. MCP must use a separate non-owner login with only the privileges needed for knowledge retrieval and approved ingestion. If the Odoo database login is a superuser, has `BYPASSRLS`, or owns the knowledge table, PostgreSQL RLS does not protect this path; the explicit project/company SQL filters remain in place but are not a substitute for role separation.
 - Validate model/field allowlists, record rules, and multi-company behavior with representative non-admin users.
 - Completed chatbot turns are persisted in private AI workspace records grouped by a conversation UUID. The latest conversation resumes on open; users can start a new conversation or delete the current conversation. Deletion uses the authenticated user's normal ORM permissions and removes the selected conversation's stored turns. There is no automatic age-based expiry in this beta; records remain until a user deletes the conversation or an administrator removes workspace records under the organization's retention policy. Audit metadata is stored separately without prompts, answers, or credentials.
 - Responses are non-streaming. The chatbot stores prompts and generated responses in the Odoo database; apply the organization's retention, backup, and privacy policies.
-- End-to-end runtime behavior and security isolation require live verification.
+- CI applies the RAG schema as a separate database administrator and verifies RLS with a non-owner MCP role, including cross-company, cross-project, approved-shared and audit isolation. Production database credentials and role grants still need to be configured and verified in the target deployment.
 - Production readiness and Enterprise compatibility are not certified.
 
 ## Verification
