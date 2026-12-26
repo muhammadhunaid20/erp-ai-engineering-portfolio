@@ -237,7 +237,7 @@ class TestAIWorkspaceAccess(TransactionCase):
         if not self.diagnostic_user:
             self.skipTest("Stock Accounting is not installed in this database")
         result = diagnose_inventory_valuation(self.env(user=self.diagnostic_user))
-        self.assertEqual(result["status"], "review")
+        self.assertEqual(result["status"], "clear_in_sample")
         self.assertEqual(result["company_id"], self.env.company.id)
         self.assertEqual(result["sampled_layers"], 0)
         self.assertFalse(result["sample_truncated"])
