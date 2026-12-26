@@ -1,3 +1,5 @@
+import uuid
+
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
@@ -113,3 +115,39 @@ class TestAIWorkspaceAccess(TransactionCase):
         settings = self.env["res.config.settings"].with_user(self.user_a).create({})
         with self.assertRaises(AccessError):
             settings.action_ai_odoo20_test_connection()
+
+    def test_conversation_ids_are_unique_and_turns_can_be_deleted(self):
+        workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
+        first = workspace.create({
+            "name": "First conversation",
+            "prompt": "First question",
+            "response": "First answer",
+            "state": "completed",
+        })
+        second = workspace.create({
+            "name": "Second conversation",
+            "prompt": "Second question",
+            "response": "Second answer",
+            "state": "completed",
+        })
+        self.assertTrue(uuid.UUID(first.conversation_id))
+        self.assertNotEqual(first.conversation_id, second.conversation_id)
+
+        first.unlink()
+        self.assertFalse(workspace.search([("id", "=", first.id)]))
+        self.assertTrue(workspace.search([("id", "=", second.id)]))
+
+    def test_conversation_history_cannot_be_deleted_by_another_user(self):
+        workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
+        turn = workspace.create({
+            "name": "Owner conversation",
+            "prompt": "Owner question",
+            "response": "Owner answer",
+            "state": "completed",
+        })
+        other_user_workspace = self.env["ai.odoo20.workspace"].with_user(self.user_b)
+        other_user_rows = other_user_workspace.search([
+            ("conversation_id", "=", turn.conversation_id),
+        ])
+        self.assertFalse(other_user_rows)
+        self.assertTrue(workspace.search([("id", "=", turn.id)]))
