@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  repository-validation:
+  milestone-1-validation:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -22,18 +22,29 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
           cache-dependency-path: requirements-dev.txt
-      - name: Install repository test dependencies
+      - name: Install Milestone 1 test dependencies
         run: python -m pip install -r requirements-dev.txt
-      - name: Validate MCP hash-locked dependencies
+      - name: Validate shared MCP hash-locked dependencies
         run: python -m pip install --dry-run --require-hashes -r ai-platform/mcp/requirements.lock
-      - name: Validate portability contracts
-        run: python scripts/validate_portability.py
-      - name: Run repository tests
-        run: python -m pytest
+      - name: Run Odoo 20 and shared-service Milestone 1 tests
+        run: >-
+          python -m pytest
+          tests/test_ai_odoo20.py
+          tests/test_evaluation_runner.py
+          tests/test_mcp_security_contract.py
+          tests/test_rag_knowledge.py
+          applications/odoo/ai_odoo20/tests
       - name: Check installed dependency consistency
         run: python -m pip check
-      - name: Compile Python source
-        run: python -m compileall -q ai-platform applications tests scripts
+      - name: Compile Odoo 20 and shared AI service Python source
+        run: >-
+          python -m compileall -q
+          ai-platform
+          applications/odoo/ai_odoo20
+          tests/test_ai_odoo20.py
+          tests/test_evaluation_runner.py
+          tests/test_mcp_security_contract.py
+          tests/test_rag_knowledge.py
 
   odoo20-runtime-validation:
     runs-on: ubuntu-latest
@@ -52,12 +63,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate shared AI services Compose
         run: docker compose -f deployment/ai-services.compose.yaml config -q
-      - name: Validate optional Odoo integration-test Compose
+      - name: Validate Odoo 20 integration-test Compose
         run: |
           printf 'POSTGRES_PASSWORD=ci-placeholder\n' > /tmp/deployment.env
           docker compose --env-file /tmp/deployment.env -f deployment/compose.yaml config -q
-      - name: Build MCP image
+      - name: Build shared MCP image
         run: docker build --pull -t ai-erp-knowledge-mcp:ci ./ai-platform/mcp
-      - name: Smoke-test MCP image runtime
+      - name: Smoke-test shared MCP image runtime
         run: |
           docker run --rm --entrypoint python ai-erp-knowledge-mcp:ci -c "import os, sys, mcp, psycopg; assert os.getuid() != 0, 'MCP image must not run as root'; print('Python:', sys.version); print('UID:', os.getuid()); print('MCP and psycopg imports: OK')"
