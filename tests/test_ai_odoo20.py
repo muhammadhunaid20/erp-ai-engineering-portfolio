@@ -132,6 +132,20 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('AI assistant is temporarily unavailable.', controller)
         self.assertNotIn('AI assistant is unavailable: %s', controller)
 
+    def test_audit_events_are_structured_and_exclude_sensitive_payloads(self):
+        audit_model = (ADDON / "models/ai_odoo20_audit.py").read_text()
+        access = (ADDON / "security/ir.access.csv").read_text()
+        controller = (ADDON / "controllers/chatbot.py").read_text()
+        self.assertIn("actor_id = fields.Many2one", audit_model)
+        self.assertIn("company_id = fields.Many2one", audit_model)
+        self.assertIn("project_key = fields.Char", audit_model)
+        self.assertIn("request_id = fields.Char", audit_model)
+        self.assertNotIn("prompt = fields.", audit_model)
+        self.assertNotIn("response = fields.", audit_model)
+        self.assertIn("access_ai_odoo20_audit_system", access)
+        self.assertNotIn("access_ai_odoo20_audit_user", access)
+        self.assertIn('request.env["ai.odoo20.audit"]._create_event(', controller)
+
     def test_odoo_rag_validates_bounds_and_embedding_response_shape(self):
         rag = (ADDON / "models/knowledge_rag.py").read_text()
         self.assertIn('len(query) > 4000', rag)
