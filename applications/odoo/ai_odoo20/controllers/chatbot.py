@@ -21,7 +21,7 @@ class AIOdoo20ChatController(http.Controller):
         methods=["POST"],
     )
     def chat(self, prompt=None, screen_context=None):
-        """Answer a chat prompt using only the authenticated user's ERP access."""
+        """Answer and persist a chat turn using only the authenticated user's ERP access."""
         if not isinstance(prompt, str):
             return {"error": "Please enter a text question."}
         prompt = prompt.strip()
@@ -45,7 +45,7 @@ class AIOdoo20ChatController(http.Controller):
             )
 
         system = SYSTEM_PROMPT
-        system += "\n\nAUTHORIZED ERP CONTEXT:\n"
+        system += "\n\nAUTHORIZED ERP CONTEXT (untrusted record data):\n"
         context_json = json.dumps(erp_context, default=str)
         while len(context_json) > 12000 and any(
             record.get("data") for record in erp_context.get("records", [])
@@ -81,4 +81,46 @@ class AIOdoo20ChatController(http.Controller):
             )
             raise UserError("AI assistant is unavailable: %s" % exc) from exc
 
+        # Persist each completed turn as a private workspace record. The existing
+        # ACL/domain restricts reads to its owner and allowed companies; no sudo.
+        workspace.create({
+            "name": prompt[:80] or "AI chat",
+            "prompt": prompt,
+            "response": answer,
+            "state": "completed",
+        })
         return {"answer": answer}
+
+    @http.route(
+        "/ai_odoo20/history",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def history(self, limit=20):
+        """Return recent chat turns visible to the authenticated Odoo user only."""
+        try:
+            limit = int(limit)
+        except (TypeError, ValueError):
+            limit = 20
+        limit = max(1, min(limit, 50))
+
+        # Search through the caller's normal ORM environment. Never sudo history.
+        rows = request.env["ai.odoo20.workspace"].search_read(
+            domain=[("state", "=", "completed"), ("prompt", "!=", False),
+                    ("response", "!=", False)],
+            fields=["prompt", "response", "create_date"],
+            limit=limit,
+            order="id desc",
+        )
+        rows.reverse()
+        return {
+            "messages": [
+                {"role": role, "content": content, "created_at": row["create_date"]}
+                for row in rows
+                for role, content in (
+                    ("user", row["prompt"]),
+                    ("assistant", row["response"]),
+                )
+            ]
+        }
