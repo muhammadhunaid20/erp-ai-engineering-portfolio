@@ -24,6 +24,10 @@ export class AIOdoo20Chatbot extends Component {
         this.state.isOpen = !this.state.isOpen;
     }
 
+    onInput(event) {
+        this.state.prompt = event.target.value;
+    }
+
     onKeydown(event) {
         if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
