@@ -32,7 +32,8 @@ def validate_ai_response(answer, knowledge_context=None):
             retrieved.add((source, chunk_index))
 
     citations = list(_CITATION_RE.finditer(answer))
-    if re.search(r"\[source:", answer, re.IGNORECASE) and not citations:
+    source_tags = re.findall(r"\[source:", answer, re.IGNORECASE)
+    if len(source_tags) != len(citations):
         raise AIResponseValidationError("AI response contains a malformed source citation.")
     if (
         re.search(r"\bsource\s*:", answer, re.IGNORECASE)
