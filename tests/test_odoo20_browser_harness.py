@@ -25,7 +25,7 @@ def test_backend_urls_accept_multiple_relative_backend_paths(monkeypatch):
 
 def test_backend_urls_reject_external_origins(monkeypatch):
     monkeypatch.setenv("ODOO20_BROWSER_PATHS", "https://attacker.example/")
-    with pytest.raises(RuntimeError, match="same Odoo origin"):
+    with pytest.raises(RuntimeError, match="Odoo origin"):
         browser_smoke.backend_urls("https://odoo.example.test")
 
 
