@@ -40,7 +40,7 @@ services:
       - --test-enable
       - --test-tags=/${ODOO_ADDON:-ai_odoo20}
       - --stop-after-init
-      - --without-demo=all
+      - --without-demo
       - --max-cron-threads=0
       - --workers=0
       - --log-level=test
