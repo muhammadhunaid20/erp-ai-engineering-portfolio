@@ -7,12 +7,14 @@
                 type="button"
                 class="o_ai_odoo20_chatbot_launcher"
                 aria-label="Open AI assistant"
+                t-att-aria-expanded="this.state.isOpen"
+                aria-controls="o_ai_odoo20_chatbot_panel"
                 title="AI Assistant"
                 t-on-click="() => this.toggleChat()">
                 <i class="fa fa-comments" aria-hidden="true"/>
             </button>
 
-            <section t-if="this.state.isOpen" class="o_ai_odoo20_chatbot_panel" aria-label="AI Assistant">
+            <section t-if="this.state.isOpen" id="o_ai_odoo20_chatbot_panel" class="o_ai_odoo20_chatbot_panel" role="dialog" aria-modal="false" aria-label="AI Assistant" t-att-aria-busy="this.state.sending">
                 <header class="o_ai_odoo20_chatbot_header">
                     <div class="o_ai_odoo20_chatbot_identity">
                         <span class="o_ai_odoo20_chatbot_avatar">
@@ -33,6 +35,7 @@
                 </header>
 
                 <div class="o_ai_odoo20_chatbot_messages" role="log" aria-live="polite">
+                    <p t-if="this.state.loadingHistory" role="status">Loading recent conversation…</p>
                     <t t-foreach="this.state.messages" t-as="message" t-key="message.id">
                         <div t-att-class="'o_ai_odoo20_message o_ai_odoo20_message_' + message.role">
                             <div class="o_ai_odoo20_message_bubble">
