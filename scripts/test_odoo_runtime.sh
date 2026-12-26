@@ -37,16 +37,26 @@ docker compose version >/dev/null
 
 PROJECT="ai-odoo-runtime-${ODOO_VERSION//./}"
 ODOO_INIT_MODULES="$ODOO_ADDON"
+ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
+MILESTONE1_BASE_SHA="${MILESTONE1_BASE_SHA:-}"
+PREVIOUS_ADDON_ROOT=""
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
   ODOO_INIT_MODULES="$ODOO_ADDON,stock_account"
 fi
 compose() {
   ODOO_VERSION="$ODOO_VERSION" ODOO_ADDON="$ODOO_ADDON" \
     ODOO_INIT_MODULES="$ODOO_INIT_MODULES" \
+    ODOO_ADDON_PATH="$ODOO_ADDON_PATH" \
     docker compose --project-name "$PROJECT" -f "$COMPOSE_FILE" "$@"
+}
+run_odoo_cli() {
+  compose run --rm --no-deps -T odoo-test odoo "$@"
 }
 cleanup() {
   compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  if [[ -n "$PREVIOUS_ADDON_ROOT" ]]; then
+    rm -rf "$PREVIOUS_ADDON_ROOT"
+  fi
 }
 trap cleanup EXIT INT TERM
 
