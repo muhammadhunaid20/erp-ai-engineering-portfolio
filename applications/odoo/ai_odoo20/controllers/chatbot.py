@@ -16,7 +16,7 @@ _logger = logging.getLogger(__name__)
 
 _GREETING_RE = re.compile(
     r"^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you)[.!? ]*$|"
-    r"(?:hi|hello|hey)[.!?]?\\s+briefly introduce yourself and confirm that the chat service is working[.!?]?$",
+    r"(?:hi|hello|hey)[.!?]?\s+briefly introduce yourself and confirm that the chat service is working[.!?]?$",
     re.IGNORECASE,
 )
 _KNOWLEDGE_TERMS = (
@@ -42,7 +42,7 @@ def _is_trial_balance_stock_comparison(prompt):
 def _is_payroll_question(prompt):
     normalized = " ".join((prompt or "").lower().split())
     return bool(re.search(
-        r"\\b(salary|payroll|wages?|compensation|remuneration|payslips?)\\b",
+        r"\b(salary|payroll|wages?|compensation|remuneration|payslips?)\b",
         normalized,
     ))
 
