@@ -74,16 +74,17 @@ def main():
                 launcher.click()
                 dialog = page.get_by_role("dialog", name="AI Assistant")
                 assert_visible(dialog, "Assistant dialog")
-                assert_visible(
-                    page.get_by_role("textbox", name="Message the AI assistant"),
-                    "Accessible message composer",
-                )
+                composer = page.get_by_role("textbox", name="Message the AI assistant")
+                assert_visible(composer, "Accessible message composer")
+                if not composer.evaluate("(element) => document.activeElement === element"):
+                    raise AssertionError("Opening the assistant did not move keyboard focus to the composer")
                 assert_visible(page.get_by_role("log"), "Accessible conversation log")
                 if page.get_by_role("button", name="Close AI assistant").count() != 1:
                     raise AssertionError("Assistant close control is missing or ambiguous")
                 page.keyboard.press("Escape")
                 if dialog.is_visible():
                     raise AssertionError("Escape did not close the assistant dialog")
+                page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
 
             # Repeat the essential layout and keyboard checks at a narrow viewport.
             page.set_viewport_size({"width": 375, "height": 812})
@@ -93,6 +94,9 @@ def main():
             launcher.click()
             dialog = page.get_by_role("dialog", name="AI Assistant")
             assert_visible(dialog, "Mobile assistant dialog")
+            mobile_composer = page.get_by_role("textbox", name="Message the AI assistant")
+            if not mobile_composer.evaluate("(element) => document.activeElement === element"):
+                raise AssertionError("Mobile assistant did not move keyboard focus to the composer")
             bounds = dialog.bounding_box()
             viewport = page.evaluate("({width: innerWidth, height: innerHeight})")
             if not bounds:
@@ -104,6 +108,7 @@ def main():
             page.keyboard.press("Escape")
             if dialog.is_visible():
                 raise AssertionError("Escape did not close the mobile assistant dialog")
+            page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
             print("PASS: AI Odoo 20 floating assistant browser smoke checks completed.")
             print("Checked backend paths: " + ", ".join(os.getenv("ODOO20_BROWSER_PATHS", "/web").split(",")))
             print("Checked desktop and 375px mobile viewport; no chat message or ERP mutation was performed.")
