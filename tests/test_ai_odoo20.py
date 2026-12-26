@@ -280,6 +280,7 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("historyTruncated", javascript)
         self.assertIn("Showing the latest 20 turns", template)
         self.assertIn("records.unlink()", controller)
+        self.assertIn("window.confirm(", javascript)
         self.assertIn("this.startNewConversation()", javascript)
         self.assertNotIn("crypto.randomUUID", javascript)
         self.assertIn('rpc("/ai_odoo20/history/clear"', javascript)
