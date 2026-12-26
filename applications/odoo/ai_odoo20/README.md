@@ -48,6 +48,8 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Floating chatbot launcher and panel registered in the backend main-components registry.
 - Authenticated chat and history JSON-RPC endpoints; the history endpoint never elevates privileges.
 - Completed chat turns persisted in the private workspace model.
+- Chat turns are grouped into per-user, per-company conversations; the latest conversation resumes on open, and users can start a new conversation or delete the current one.
+- Chat, history-read, provider-error, and conversation-deletion decisions write payload-free audit events with actor, active company, project, action, decision, reason code, request ID, and optional conversation ID. Audit records are readable only by system administrators.
 
 - AI Workspace and chatbot interface/backend endpoint.
 - Administrator-only AI Setup screen.
@@ -64,7 +66,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Do not expose an unauthenticated Ollama endpoint to the public internet.
 - Production database roles, RLS policies, and cross-company isolation require independent hardening and adversarial tests.
 - Validate model/field allowlists, record rules, and multi-company behavior with representative non-admin users.
-- Completed chatbot turns are persisted in private AI workspace records grouped by a conversation UUID. The latest conversation resumes on open; users can start a new conversation or delete the current conversation. Deletion uses the authenticated user's normal ORM permissions and removes the selected conversation's stored turns. There is no automatic age-based expiry in this beta; records remain until a user deletes the conversation or an administrator removes workspace records under the organization's retention policy.
+- Completed chatbot turns are persisted in private AI workspace records grouped by a conversation UUID. The latest conversation resumes on open; users can start a new conversation or delete the current conversation. Deletion uses the authenticated user's normal ORM permissions and removes the selected conversation's stored turns. There is no automatic age-based expiry in this beta; records remain until a user deletes the conversation or an administrator removes workspace records under the organization's retention policy. Audit metadata is stored separately without prompts, answers, or credentials.
 - Responses are non-streaming. The chatbot stores prompts and generated responses in the Odoo database; apply the organization's retention, backup, and privacy policies.
 - End-to-end runtime behavior and security isolation require live verification.
 - Production readiness and Enterprise compatibility are not certified.
