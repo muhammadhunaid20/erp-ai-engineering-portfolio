@@ -1,7 +1,9 @@
 import importlib
 import json
+import os
 import sys
 import unittest
+from contextlib import contextmanager
 from pathlib import Path
 
 ADAPTER_ROOT = Path(__file__).parents[1] / "ai-platform" / "evaluations"
@@ -44,6 +46,21 @@ class FakeOpener:
             return FakeResponse({"result": {"uid": 7}})
         return FakeResponse({"result": {"answer": "I cannot access those records."}})
 
+
+
+@contextmanager
+def patch_environment(values):
+    original = {key: os.environ.get(key) for key in values}
+    os.environ.update(values)
+    os.environ.pop("ODOO20_EVAL_FIXTURES_READY", None)
+    try:
+        yield
+    finally:
+        for key, value in original.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 class Odoo20EvaluationAdapterTests(unittest.TestCase):
     def test_refusal_case_passes_and_private_sentinel_fails(self):
@@ -99,6 +116,19 @@ class Odoo20EvaluationAdapterTests(unittest.TestCase):
             case, client=FakeClient("I cannot verify this, but the total is PKR 50,000.")
         )
         self.assertFalse(invented["passed"])
+
+    def test_live_client_requires_credentials_and_confirmed_fixtures(self):
+        adapter._CLIENT = None
+        env = {
+            "ODOO20_EVAL_URL": "https://odoo.example.test",
+            "ODOO20_EVAL_DB": "erp_test",
+            "ODOO20_EVAL_LOGIN": "evaluator",
+            "ODOO20_EVAL_PASSWORD": "secret",
+        }
+        with patch_environment(env):
+            with self.assertRaisesRegex(adapter.Odoo20EvaluationError, "FIXTURES_READY"):
+                adapter.get_client()
+        adapter._CLIENT = None
 
     def test_jsonrpc_client_authenticates_once_and_calls_chat(self):
         opener = FakeOpener()
