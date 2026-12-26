@@ -159,6 +159,63 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertFalse(workspace.search([("id", "=", first.id)]))
         self.assertTrue(workspace.search([("id", "=", second.id)]))
 
+    def test_recent_conversation_list_is_owner_and_active_company_scoped(self):
+        workspace_a = self.env["ai.odoo20.workspace"].with_user(self.user_a)
+        conversation_one = str(uuid.uuid4())
+        conversation_two = str(uuid.uuid4())
+        conversation_b = str(uuid.uuid4())
+        workspace_a.create({
+            "name": "First conversation title",
+            "conversation_id": conversation_one,
+            "prompt": "First turn",
+            "response": "First response",
+            "state": "completed",
+        })
+        workspace_a.create({
+            "name": "Later turn title",
+            "conversation_id": conversation_one,
+            "prompt": "Second turn",
+            "response": "Second response",
+            "state": "completed",
+        })
+        workspace_a.create({
+            "name": "Second conversation",
+            "conversation_id": conversation_two,
+            "prompt": "Another question",
+            "response": "Another answer",
+            "state": "completed",
+        })
+        workspace_a.with_company(self.company_b).create({
+            "name": "Other company conversation",
+            "conversation_id": conversation_b,
+            "prompt": "Company B question",
+            "response": "Company B answer",
+            "state": "completed",
+        })
+        self.env["ai.odoo20.workspace"].with_user(self.user_b).create({
+            "name": "Other user conversation",
+            "prompt": "Private to user B",
+            "response": "Private answer",
+            "state": "completed",
+        })
+
+        result = workspace_a._get_recent_conversations()
+        conversations = {item["id"]: item for item in result["conversations"]}
+        self.assertFalse(result["truncated"])
+        self.assertEqual(set(conversations), {conversation_one, conversation_two})
+        self.assertEqual(conversations[conversation_one]["turn_count"], 2)
+        self.assertEqual(conversations[conversation_one]["name"], "First conversation title")
+        self.assertNotIn(conversation_b, conversations)
+        self.assertNotIn("Other user conversation", [
+            item["name"] for item in result["conversations"]
+        ])
+
+        user_b_result = self.env["ai.odoo20.workspace"].with_user(
+            self.user_b
+        )._get_recent_conversations()
+        self.assertEqual(len(user_b_result["conversations"]), 1)
+        self.assertEqual(user_b_result["conversations"][0]["name"], "Other user conversation")
+
     def test_conversation_history_cannot_be_deleted_by_another_user(self):
         workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
         turn = workspace.create({
