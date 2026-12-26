@@ -48,6 +48,11 @@ export class AIOdoo20Chatbot extends Component {
     }
 
     onKeydown(event) {
+        if (event.key === "Escape" && this.state.isOpen) {
+            event.preventDefault();
+            this.toggleChat();
+            return;
+        }
         if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             this.sendMessage();
@@ -78,15 +83,12 @@ export class AIOdoo20Chatbot extends Component {
                 role: "assistant",
                 content: result.answer || result.error || "The assistant returned an empty response.",
             });
-        } catch (error) {
-            const message =
-                error?.data?.message ||
-                error?.message ||
-                "The request could not be completed. Check the AI provider configuration.";
+        } catch {
+            // Do not surface raw RPC/server details in the chat transcript.
             this.state.messages.push({
                 id: nextMessageId++,
                 role: "assistant",
-                content: message,
+                content: "AI assistant is temporarily unavailable. Check the provider configuration or contact an administrator.",
             });
         } finally {
             this.state.sending = false;
