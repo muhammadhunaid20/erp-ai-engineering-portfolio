@@ -10,6 +10,13 @@ def diagnose_inventory_valuation(env, limit=100):
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
         raise ValueError("Diagnostic sample limit must be between 1 and 100")
 
+    if "stock.valuation.layer" not in env:
+        return {
+            "status": "unavailable",
+            "diagnostic": "inventory_valuation_linkage",
+            "items": [],
+            "limitations": ["The optional Stock Accounting module is not installed."],
+        }
     if not env.user.has_group("stock.group_stock_manager"):
         return {
             "status": "restricted",
@@ -23,13 +30,6 @@ def diagnose_inventory_valuation(env, limit=100):
             "diagnostic": "inventory_valuation_linkage",
             "items": [],
             "limitations": ["Stock valuation diagnostics require accounting read access."],
-        }
-    if "stock.valuation.layer" not in env:
-        return {
-            "status": "unavailable",
-            "diagnostic": "inventory_valuation_linkage",
-            "items": [],
-            "limitations": ["The optional Stock Accounting module is not installed."],
         }
 
     valuation_model = env["stock.valuation.layer"]
