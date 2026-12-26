@@ -6,9 +6,9 @@ A development-beta AI assistant addon for an existing Odoo 20 installation. It e
 
 - Target: Odoo 20.
 - Current documented implementation targets Odoo Community. Enterprise compatibility must be validated separately.
-- An existing Odoo 20 instance and administrator access to install addons.
+- An existing Odoo 20 instance and administrator access to install/upgrade addons.
 - One reachable AI provider: Ollama, OpenAI, or Anthropic.
-- For the pgvector RAG path, the target PostgreSQL database must have the schema from `ai-platform/mcp/migrations/001_knowledge_and_audit.sql`, and Ollama must have `nomic-embed-text` available.
+- PostgreSQL must have the pgvector extension files available (the repository's `pgvector/pg16` image does).
 
 ## Install into an existing Odoo 20 instance
 
@@ -37,9 +37,19 @@ The test sends a real inference request and expects a non-empty response. The te
 
 The endpoint must be reachable from the Odoo server/container. In Docker, `localhost` refers to the Odoo container itself. The Ollama hostname works only when the ERP backend and Ollama share a reachable network.
 
-## RAG and MCP
+## RAG and pgvector
 
-The Odoo RAG helper uses the knowledge schema in `ai-platform/mcp/migrations/001_knowledge_and_audit.sql`. Apply the migration to the intended database using a database administrator and the documented deployment procedure. Keep the embedding model dimension aligned with the SQL vector column (768 by default).
+The Odoo addon provisions the `ai_knowledge_chunks` table, pgvector extension, cosine-search index and project/company row-security policy automatically:
+
+- On a fresh addon installation, the manifest's post-install hook creates the schema.
+- On an existing installation, upgrade the addon to version `20.0.1.8.0`; the versioned post-migration creates the same schema.
+- The schema is created in the existing Odoo database. No second database, container, or PostgreSQL service is required.
+- The default embedding model is `nomic-embed-text` and must return 768 dimensions, matching `VECTOR(768)`.
+- Configure `ai_odoo20.rag_ollama_url`, `ai_odoo20.embedding_model`, and `ai_odoo20.rag_project_key` through Odoo system parameters when non-default values are needed.
+
+The shared schema remains documented in [ai-platform/mcp/migrations/001_knowledge_and_audit.sql](../../../ai-platform/mcp/migrations/001_knowledge_and_audit.sql). The Odoo addon creates only the knowledge table and its indexes/policy; it does not create or alter the separate MCP audit table.
+
+Knowledge retrieval is optional. If embeddings, pgvector, or the knowledge table are unavailable, the chat request rolls back the retrieval savepoint, logs the failure, and continues using the authorized ERP context and configured LLM provider. A retrieval failure must not abort the Odoo request transaction.
 
 The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](../../../ai-platform/mcp/README.md). It uses stdio transport and is not a public network service. MCP ERP-record reads intentionally fail closed until verified delegated identity and Odoo ACL/record-rule context are available.
 
@@ -52,6 +62,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Server-side connection test that verifies generated output.
 - Chat retrieval uses the authenticated user's Odoo ORM environment without elevating business-record access with `sudo`.
 - Chatbot augments authorized ERP context with relevant pgvector knowledge chunks using Ollama embeddings.
+- Missing or unavailable RAG storage is isolated from the main Odoo transaction and degrades gracefully.
 
 ## Security notes and known limitations
 
@@ -66,4 +77,4 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 
 ## Status
 
-**Development beta.** Provider setup and a real inference connection test have been exercised in an Odoo 20 test environment. RAG runtime behavior and security isolation remain subject to live verification. Test on a non-production database before wider use.
+**Development beta.** Provider setup and a real inference connection test have been exercised in an Odoo 20 test environment. The RAG schema is now installed/upgraded with the addon, but live retrieval and security isolation still require runtime verification. Test on a non-production database before wider use.
