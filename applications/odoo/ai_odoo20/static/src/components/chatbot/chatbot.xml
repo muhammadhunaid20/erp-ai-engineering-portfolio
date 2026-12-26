@@ -6,6 +6,7 @@
                 t-if="!this.state.isOpen"
                 type="button"
                 class="o_ai_odoo20_chatbot_launcher"
+                t-ref="launcher"
                 aria-label="Open AI assistant"
                 t-att-aria-expanded="this.state.isOpen"
                 aria-controls="o_ai_odoo20_chatbot_panel"
@@ -122,6 +123,7 @@
                         maxlength="4000"
                         placeholder="Ask anything about your Odoo workspace…"
                         aria-label="Message the AI assistant"
+                        t-ref="composer"
                         t-on-keydown="(ev) => this.onKeydown(ev)"/>
                     <button
                         type="submit"
