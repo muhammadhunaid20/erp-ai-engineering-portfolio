@@ -196,6 +196,7 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('"/ai_odoo20/history/clear"', controller)
         self.assertIn("records.unlink()", controller)
         self.assertIn("this.startNewConversation()", javascript)
+        self.assertNotIn("crypto.randomUUID", javascript)
         self.assertIn('rpc("/ai_odoo20/history/clear"', javascript)
         self.assertIn('aria-label="Delete this conversation"', template)
         self.assertIn('this.state.sending || this.state.loadingHistory', template)
