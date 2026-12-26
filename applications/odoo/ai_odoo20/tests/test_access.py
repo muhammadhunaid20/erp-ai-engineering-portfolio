@@ -29,6 +29,18 @@ class TestAIWorkspaceAccess(TransactionCase):
             "group_ids": [Command.set([group_user.id])],
         })
 
+        self.user_admin = users.create({
+            "name": "AI workspace administrator",
+            "login": "ai-workspace-admin",
+            "email": "ai-workspace-admin@example.test",
+            "company_id": company.id,
+            "company_ids": [Command.set([company.id, self.company_b.id])],
+            "group_ids": [Command.set([
+                group_user.id,
+                self.env.ref("base.group_system").id,
+            ])],
+        })
+
     def test_workspace_records_are_private_to_the_owner(self):
         workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
             "name": "Private prompt",
@@ -84,3 +96,20 @@ class TestAIWorkspaceAccess(TransactionCase):
         workspace = self.env["ai.odoo20.workspace"]
         with self.assertRaises(UserError):
             workspace._get_llm_provider()
+
+    def test_system_administrator_role_can_manage_other_users_workspaces(self):
+        private_record = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
+            "name": "Owner-only prompt",
+            "prompt": "Private to the owner unless administrator",
+        })
+        admin_rows = self.env["ai.odoo20.workspace"].with_user(self.user_admin).search(
+            [("id", "=", private_record.id)]
+        )
+        self.assertEqual(admin_rows, private_record)
+        self.assertTrue(self.user_admin.has_group("base.group_system"))
+        self.assertFalse(self.user_a.has_group("base.group_system"))
+
+    def test_provider_setup_action_rejects_non_administrators(self):
+        settings = self.env["res.config.settings"].with_user(self.user_a).create({})
+        with self.assertRaises(AccessError):
+            settings.action_ai_odoo20_test_connection()
