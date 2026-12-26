@@ -9,7 +9,7 @@ from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
 
 from .llm_provider import LLMError, get_provider
-from .diagnostics import diagnose_inventory_valuation
+from .diagnostics import diagnose_inventory_valuation, diagnose_queue_jobs
 
 _logger = logging.getLogger(__name__)
 
@@ -202,7 +202,10 @@ class AIOdoo20Workspace(models.Model):
                 for keyword in route["keywords"]
             )
         ]
-        if not selected_routes:
+        queue_requested = any(
+            term in question_text for term in ("queue", "job", "jobs", "stuck", "cron", "reposting")
+        )
+        if not selected_routes and not queue_requested:
             result["limitations"].append("No supported ERP area was identified; no business records were retrieved.")
             return result
 
@@ -262,7 +265,12 @@ class AIOdoo20Workspace(models.Model):
             and any(term in question_text for term in inventory_terms)
         ):
             diagnostic = diagnose_inventory_valuation(self.env)
-            result["diagnostics"] = [diagnostic]
+            result.setdefault("diagnostics", []).append(diagnostic)
+            result["limitations"].extend(diagnostic.get("limitations", []))
+
+        if queue_requested:
+            diagnostic = diagnose_queue_jobs(self.env)
+            result.setdefault("diagnostics", []).append(diagnostic)
             result["limitations"].extend(diagnostic.get("limitations", []))
 
         return result
