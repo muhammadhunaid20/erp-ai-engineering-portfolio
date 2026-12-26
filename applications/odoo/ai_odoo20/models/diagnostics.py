@@ -5,10 +5,10 @@ not automated accounting conclusions or complete reconciliations.
 """
 
 
-def diagnose_inventory_valuation(env, limit=100):
+def diagnose_inventory_valuation(env, limit=30):
     """Find potentially unlinked/unposted stock valuation moves for the active company."""
-    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
-        raise ValueError("Diagnostic sample limit must be between 1 and 100")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 50:
+        raise ValueError("Diagnostic sample limit must be between 1 and 50")
 
     if "stock.valuation.layer" not in env:
         return {
