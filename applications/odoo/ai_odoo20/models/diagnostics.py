@@ -197,6 +197,10 @@ def diagnose_inventory_valuation(env, limit=30):
                 {"account_move_id": move["id"], "name": (move.get("name") or "")[:120], "state": move.get("state")}
                 for move in moves
             ]
+            if len(moves) < len(set(linked_move_ids)):
+                limitations.append(
+                    "Some linked journal entries were not visible under the current user's record rules and were not assessed."
+                )
         except Exception:
             limitations.append("Some linked journal entries could not be checked with the current user's accounting permissions.")
     elif linked_move_ids:
@@ -209,7 +213,7 @@ def diagnose_inventory_valuation(env, limit=30):
         )
 
     return {
-        "status": "review",
+        "status": "review" if unlinked or not_posted else "clear_in_sample",
         "diagnostic": "inventory_valuation_linkage",
         "company_id": company_id,
         "sampled_layers": len(rows),
