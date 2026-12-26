@@ -338,6 +338,8 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('role="dialog"', template)
         self.assertIn('aria-controls="o_ai_odoo20_chatbot_panel"', template)
         self.assertIn('role="status"', template)
+        self.assertNotIn('t-ref="launcher"', template)
+        self.assertNotIn('t-ref="composer"', template)
 
 
 if __name__ == "__main__":
