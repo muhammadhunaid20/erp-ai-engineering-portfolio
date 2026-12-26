@@ -8,6 +8,7 @@ from odoo.tests import TransactionCase, tagged
 
 from ..models.knowledge_rag import search_knowledge
 from ..models.diagnostics import diagnose_inventory_valuation
+from ..models.llm_provider import LLMError
 
 
 @tagged("post_install", "-at_install")
@@ -137,6 +138,51 @@ class TestAIWorkspaceAccess(TransactionCase):
         settings = self.env["res.config.settings"].create({})
         with self.assertRaises(AccessError):
             settings.with_user(self.user_a).action_ai_odoo20_test_connection()
+
+    def test_provider_settings_save_only_after_successful_inference(self):
+        class WorkingProvider:
+            def generate(self, prompt, system=None):
+                return "AI connection successful."
+
+        settings = self.env["res.config.settings"].create({
+            "ai_odoo20_provider": "ollama",
+            "ai_odoo20_model": "qwen2.5:1.5b",
+            "ai_odoo20_endpoint": "http://ollama:11434",
+            "ai_odoo20_timeout": 45,
+        })
+        with patch(
+            "odoo.addons.ai_odoo20.models.ai_provider_settings.get_provider",
+            return_value=WorkingProvider(),
+        ):
+            result = settings.action_ai_odoo20_test_connection()
+        self.assertEqual(result["params"]["type"], "success")
+
+        parameters = self.env["ir.config_parameter"].sudo()
+        self.assertEqual(parameters.get_str("ai_odoo20.llm_provider"), "ollama")
+        self.assertEqual(parameters.get_str("ai_odoo20.model"), "qwen2.5:1.5b")
+
+        class FailingProvider:
+            def generate(self, prompt, system=None):
+                raise LLMError("provider unavailable")
+
+        failed_settings = self.env["res.config.settings"].create({
+            "ai_odoo20_provider": "openai",
+            "ai_odoo20_model": "gpt-test",
+            "ai_odoo20_endpoint": "https://api.openai.com/v1",
+            "ai_odoo20_api_key": "must-not-be-saved",
+            "ai_odoo20_timeout": 30,
+        })
+        with patch(
+            "odoo.addons.ai_odoo20.models.ai_provider_settings.get_provider",
+            return_value=FailingProvider(),
+        ), self.assertRaises(UserError):
+            failed_settings.action_ai_odoo20_test_connection()
+
+        self.assertEqual(parameters.get_str("ai_odoo20.llm_provider"), "ollama")
+        self.assertNotEqual(
+            parameters.get_str("ai_odoo20.api_key"),
+            "must-not-be-saved",
+        )
 
     def test_conversation_ids_are_unique_and_turns_can_be_deleted(self):
         workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
