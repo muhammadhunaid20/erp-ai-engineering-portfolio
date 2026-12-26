@@ -154,12 +154,16 @@ class TestAIWorkspaceAccess(TransactionCase):
 
     def test_audit_events_are_payload_free_and_admin_read_only(self):
         audit_model = self.env["ai.odoo20.audit"]
-        event = audit_model.with_user(self.user_a).create({
-            "action": "chat",
-            "decision": "allowed",
-            "reason_code": "completed",
-            "request_id": str(uuid.uuid4()),
-        })
+        event = audit_model.with_user(self.user_a)._create_event(
+            "chat", "allowed", "completed", str(uuid.uuid4())
+        )
+        with self.assertRaises(AccessError):
+            audit_model.with_user(self.user_a).create({
+                "action": "chat",
+                "decision": "allowed",
+                "reason_code": "spoofed",
+                "request_id": str(uuid.uuid4()),
+            })
         self.assertEqual(event.actor_id, self.user_a)
         self.assertEqual(event.company_id, self.env.company)
         self.assertNotIn("prompt", audit_model._fields)
