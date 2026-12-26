@@ -1,7 +1,7 @@
 {
     'name': 'Odoo AI 20 App',
     'author': 'Muhammad Hunaid',
-    'version': '20.0.1.11.0',
+    'version': '20.0.1.12.0',
     'category': 'Productivity',
     'summary': 'Plug-and-configure AI assistant for Odoo 20 Community',
     'depends': ['base', 'web'],
