@@ -111,11 +111,10 @@ class AIOdoo20ChatController(http.Controller):
             return {
                 "answer": (
                     "Payroll and salary questions are outside the scope of "
-                    "this Odoo Community AI adapter. "
-                    "It does not implement Enterprise Payroll or query "
-                    "payroll records. No salary data was retrieved. Future payroll support "
-                    "requires a separate Enterprise-compatible integration. "
-                    ""
+                    "this Odoo Community AI adapter. It does not implement "
+                    "Enterprise Payroll or query payroll records. No salary "
+                    "data was retrieved. Future payroll support requires a "
+                    "separate Enterprise-compatible integration."
                 )
             }
 
