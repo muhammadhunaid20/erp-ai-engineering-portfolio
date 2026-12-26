@@ -64,7 +64,8 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
 
 def ingest_text(conn, *, project_key: str, source: str, content: str,
-                company_id: int | None = None, metadata: dict | None = None) -> int:
+                company_id: int | None = None, metadata: dict | None = None,
+                shared_approved: bool = False) -> int:
     """Chunk, embed and upsert one text document; caller supplies a scoped DB connection."""
     if not project_key or not source or not content.strip():
         raise ValueError("project_key, source and non-empty content are required")
@@ -82,8 +83,8 @@ def ingest_text(conn, *, project_key: str, source: str, content: str,
                 """INSERT INTO ai_knowledge_chunks
                    (project_key, company_id, source, content, embedding, metadata, content_sha256, chunk_index)
                    VALUES (%s,%s,%s,%s,%s::vector,%s::jsonb,%s,%s)""",
-                (project_key, company_id, source, chunk, _vector_literal(vector),
-                 json.dumps(metadata or {}), digest, index),
+                (project_key, company_id, bool(shared_approved) if company_id is None else False,
+                 source, chunk, _vector_literal(vector), json.dumps(metadata or {}), digest, index),
             )
     conn.commit()
     return len(chunks)
@@ -104,7 +105,7 @@ def search_knowledge(conn, *, project_key: str, query: str,
                       1 - (embedding <=> %s::vector) AS similarity
                FROM ai_knowledge_chunks
                WHERE project_key=%s
-                 AND (company_id IS NULL OR company_id IS NOT DISTINCT FROM %s)
+                 AND ((company_id IS NULL AND shared_approved IS TRUE) OR company_id IS NOT DISTINCT FROM %s)
                ORDER BY embedding <=> %s::vector
                LIMIT %s""",
             (vector, project_key, company_id, vector, limit),
