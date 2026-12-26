@@ -51,6 +51,7 @@ jobs:
           python -m compileall -q
           ai-platform
           applications/odoo/ai_odoo20
+          scripts/test_odoo20_browser.py
           tests/test_ai_odoo20.py
           tests/test_evaluation_runner.py
           tests/test_mcp_security_contract.py
