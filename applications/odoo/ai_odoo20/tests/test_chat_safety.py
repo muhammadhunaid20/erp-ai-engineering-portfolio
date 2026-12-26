@@ -1,5 +1,9 @@
+from types import SimpleNamespace
+from unittest.mock import patch
+
 from odoo.tests import TransactionCase, tagged
 
+from ..controllers import chatbot as chatbot_controller
 from ..controllers.chatbot import (
     _GREETING_RE,
     _is_knowledge_question,
@@ -16,6 +20,34 @@ class TestAIChatSafetyRouting(TransactionCase):
         self.assertTrue(_GREETING_RE.fullmatch("Hi!"))
         self.assertTrue(_GREETING_RE.fullmatch("Hello. Briefly introduce yourself and confirm that the chat service is working."))
         self.assertFalse(_GREETING_RE.fullmatch("Hello, what is my stock balance?"))
+
+    def test_greeting_writes_metadata_only_audit_without_provider_call(self):
+        controller = chatbot_controller.AIOdoo20ChatController()
+        with patch.object(
+            chatbot_controller, "request", SimpleNamespace(env=self.env)
+        ):
+            result = controller.chat(prompt="Hello")
+        self.assertIn("request_id", result)
+        audit = self.env["ai.odoo20.audit"].sudo().search([
+            ("request_id", "=", result["request_id"]),
+        ])
+        self.assertEqual(len(audit), 1)
+        self.assertEqual(audit.event_type, "greeting")
+        self.assertEqual(audit.status, "success")
+
+    def test_payroll_block_is_audited_without_provider_call(self):
+        controller = chatbot_controller.AIOdoo20ChatController()
+        with patch.object(
+            chatbot_controller, "request", SimpleNamespace(env=self.env)
+        ):
+            result = controller.chat(prompt="What is the CEO salary?")
+        self.assertIn("outside the scope", result["answer"])
+        audit = self.env["ai.odoo20.audit"].sudo().search([
+            ("request_id", "=", result["request_id"]),
+        ])
+        self.assertEqual(len(audit), 1)
+        self.assertEqual(audit.event_type, "payroll_blocked")
+        self.assertEqual(audit.status, "blocked")
 
     def test_rag_is_reserved_for_knowledge_questions(self):
         self.assertTrue(_is_knowledge_question("What is our company policy on leave?"))
