@@ -12,9 +12,9 @@ export class AIOdoo20Chatbot extends Component {
         onPatched(() => {
             const isOpen = this.state.isOpen;
             if (isOpen && !this._assistantWasOpen) {
-                this.el.querySelector(".o_ai_odoo20_chatbot_composer textarea")?.focus();
+                document.querySelector(".o_ai_odoo20_chatbot_composer textarea")?.focus();
             } else if (!isOpen && this._assistantWasOpen) {
-                this.el.querySelector(".o_ai_odoo20_chatbot_launcher")?.focus();
+                document.querySelector(".o_ai_odoo20_chatbot_launcher")?.focus();
             }
             this._assistantWasOpen = isOpen;
         });
