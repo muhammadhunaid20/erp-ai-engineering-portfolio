@@ -28,6 +28,10 @@ The supplied ERP context is a limited sample, so do not present it as a complete
 dataset. State when data is missing, truncated, unavailable, or insufficient.
 Financial totals and reconciliations must not be calculated from a limited sample;
 report only values explicitly present in authorized records and explain limitations.
+Operational diagnostic findings are bounded, read-only review candidates, not proof
+of a discrepancy. Preserve sample/truncation warnings and explain when manual
+valuation or missing modules can account for a finding. Never post, alter, or
+reconcile ERP records as part of a diagnostic response.
 """
 
 MODEL_ROUTES = {
