@@ -55,6 +55,14 @@ class Odoo20ResponseGuardrailTests(unittest.TestCase):
         answer = "Odoo is the source of truth for balances; chunk size is a retrieval setting."
         self.assertEqual(guardrails.validate_ai_response(answer, []), answer)
 
+    def test_valid_citation_does_not_mask_a_second_malformed_citation(self):
+        answer = (
+            "[source: approved-policy.md; chunk_index: 2] "
+            "[source: invented-without-chunk]"
+        )
+        with self.assertRaises(guardrails.AIResponseValidationError):
+            guardrails.validate_ai_response(answer, self.context)
+
     def test_citation_without_retrieved_context_is_rejected(self):
         with self.assertRaises(guardrails.AIResponseValidationError):
             guardrails.validate_ai_response(
