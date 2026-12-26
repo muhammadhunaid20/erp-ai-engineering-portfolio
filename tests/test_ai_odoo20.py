@@ -275,6 +275,8 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("this.loadConversations()", javascript)
         self.assertIn("this.selectConversation(conversation.id)", template)
         self.assertIn('aria-label="Show recent conversations"', template)
+        self.assertIn('t-att-aria-expanded="this.state.showHistory"', template)
+        self.assertIn('event.key === "Escape" && this.state.showHistory', javascript)
         self.assertIn("historyTruncated", javascript)
         self.assertIn("Showing the latest 20 turns", template)
         self.assertIn("records.unlink()", controller)
