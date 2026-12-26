@@ -15,11 +15,11 @@ def search_knowledge(env, query, limit=4):
     """Search project/company-scoped knowledge without poisoning Odoo's transaction."""
     params = env["ir.config_parameter"].sudo()
     ollama_url = (
-        params.get_param("ai_odoo20.rag_ollama_url")
+        params.get_str("ai_odoo20.rag_ollama_url")
         or "http://ollama:11434"
     ).rstrip("/")
     embedding_model = (
-        params.get_param("ai_odoo20.embedding_model")
+        params.get_str("ai_odoo20.embedding_model")
         or "nomic-embed-text"
     )
 
@@ -46,7 +46,7 @@ def search_knowledge(env, query, limit=4):
         raise KnowledgeRAGError("Knowledge embedding dimensions are invalid.")
 
     vector = "[" + ",".join(str(float(v)) for v in vectors[0]) + "]"
-    project_key = params.get_param("ai_odoo20.rag_project_key") or "project_a"
+    project_key = params.get_str("ai_odoo20.rag_project_key") or "project_a"
     company_id = env.company.id
 
     try:
