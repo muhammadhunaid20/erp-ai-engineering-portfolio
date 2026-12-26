@@ -69,6 +69,7 @@ export class AIOdoo20Chatbot extends Component {
                 content: message.content,
             }));
         } catch {
+            this.state.conversationId = null;
             this.state.historyTruncated = false;
             this.state.historyUnavailable = true;
             this.state.messages = [{
@@ -191,6 +192,7 @@ export class AIOdoo20Chatbot extends Component {
             return;
         }
         this.state.showHistory = false;
+        this.state.historyUnavailable = false;
 
         this.state.messages.push({
             id: nextMessageId++,
