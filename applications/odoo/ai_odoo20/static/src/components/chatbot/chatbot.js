@@ -25,7 +25,6 @@ export class AIOdoo20Chatbot extends Component {
             }],
         });
         this.loadHistory();
-        this.loadConversations();
     }
 
     async loadConversations() {
