@@ -154,6 +154,8 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('not 1 <= limit <= 10', rag)
         self.assertIn('if not isinstance(result, dict)', rag)
         self.assertIn('math.isfinite(value)', rag)
+        self.assertIn("SELECT id, source, chunk_index, content", rag)
+        self.assertIn('"chunk_index": row[2]', rag)
         self.assertIn('Knowledge embedding dimensions are invalid.', rag)
 
     def test_conversation_lifecycle_is_scoped_and_deletable(self):
