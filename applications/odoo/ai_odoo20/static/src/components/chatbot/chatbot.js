@@ -10,6 +10,7 @@ export class AIOdoo20Chatbot extends Component {
     setup() {
         this.launcherRef = useRef("launcher");
         this.composerRef = useRef("composer");
+        this._assistantWasOpened = false;
         this.state = proxy({
             isOpen: false,
             prompt: "",
@@ -30,8 +31,12 @@ export class AIOdoo20Chatbot extends Component {
         });
         useEffect(
             () => {
-                const target = this.state.isOpen ? this.composerRef.el : this.launcherRef.el;
-                target?.focus();
+                if (this.state.isOpen) {
+                    this._assistantWasOpened = true;
+                    this.composerRef.el?.focus();
+                } else if (this._assistantWasOpened) {
+                    this.launcherRef.el?.focus();
+                }
             },
             () => [this.state.isOpen]
         );
