@@ -181,6 +181,9 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('linked_moves_not_posted', diagnostics)
         self.assertIn('No balances or financial totals were calculated', diagnostics)
         self.assertIn('diagnose_inventory_valuation(self.env)', workspace)
+        self.assertIn('diagnose_queue_jobs(self.env)', workspace)
+        self.assertIn('base.group_system', diagnostics)
+        self.assertIn('queue_job_health', diagnostics)
         self.assertIn('Never post, alter, or', workspace)
 
     def test_system_prompt_separates_live_erp_facts_from_rag_and_requires_citations(self):
