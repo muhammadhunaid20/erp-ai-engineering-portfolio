@@ -30,6 +30,7 @@
                             type="button"
                             class="o_ai_odoo20_chatbot_action"
                             aria-label="Start a new conversation"
+                            t-att-disabled="this.state.sending || this.state.loadingHistory"
                             title="New conversation"
                             t-on-click="() => this.startNewConversation()">
                             <i class="fa fa-plus" aria-hidden="true"/>
@@ -38,6 +39,7 @@
                             type="button"
                             class="o_ai_odoo20_chatbot_action"
                             aria-label="Delete this conversation"
+                            t-att-disabled="this.state.sending || this.state.loadingHistory"
                             title="Delete conversation"
                             t-on-click="() => this.clearConversation()">
                             <i class="fa fa-trash" aria-hidden="true"/>
@@ -72,6 +74,7 @@
                 <form class="o_ai_odoo20_chatbot_composer" t-on-submit.prevent="() => this.sendMessage()">
                     <textarea
                         t-model.proxy="this.state.prompt"
+                        t-att-disabled="this.state.loadingHistory"
                         rows="2"
                         maxlength="4000"
                         placeholder="Ask anything about your Odoo workspace…"
@@ -80,7 +83,7 @@
                     <button
                         type="submit"
                         class="o_ai_odoo20_send"
-                        t-att-disabled="this.state.sending || !this.state.prompt.trim()"
+                        t-att-disabled="this.state.sending || this.state.loadingHistory || !this.state.prompt.trim()"
                         aria-label="Send message">
                         <i class="fa fa-paper-plane" aria-hidden="true"/>
                     </button>
