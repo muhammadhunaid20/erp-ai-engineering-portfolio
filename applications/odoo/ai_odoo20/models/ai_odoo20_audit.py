@@ -41,6 +41,7 @@ class AIOdoo20Audit(models.Model):
             ("chat", "Chat"),
             ("history_read", "History Read"),
             ("conversation_delete", "Conversation Delete"),
+            ("provider_test", "Provider Connection Test"),
         ],
         required=True,
         readonly=True,
