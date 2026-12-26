@@ -49,7 +49,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Authenticated chat and history JSON-RPC endpoints; the history endpoint never elevates privileges.
 - Completed chat turns persisted in the private workspace model.
 - Chat turns are grouped into per-user, per-company conversations; the latest conversation resumes on open, and users can start a new conversation or delete the current one.
-- Chat, history-read, provider-error, and conversation-deletion decisions write payload-free audit events with actor, active company, project, action, decision, reason code, request ID, and optional conversation ID. Audit records are readable only by system administrators.
+- Chat, history-read, provider-error, and conversation-deletion decisions write payload-free audit events with actor, active company, project, action, decision, reason code, request ID, and optional conversation ID. Audit records are read-only and readable only by system administrators.
 
 - AI Workspace and chatbot interface/backend endpoint.
 - Administrator-only AI Setup screen.
