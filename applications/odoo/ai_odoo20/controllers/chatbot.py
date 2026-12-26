@@ -108,7 +108,7 @@ class AIOdoo20ChatController(http.Controller):
         # Search through the caller's normal ORM environment. Never sudo history.
         rows = request.env["ai.odoo20.workspace"].search_read(
             domain=[("state", "=", "completed"), ("prompt", "!=", False),
-                    ("response", "!=", False)],
+                    ("response", "!=", False), ("company_id", "=", request.env.company.id)],
             fields=["prompt", "response", "create_date"],
             limit=limit,
             order="id desc",
