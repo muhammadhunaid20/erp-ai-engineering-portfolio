@@ -96,13 +96,31 @@ class AIOdoo20Settings(models.TransientModel):
             self.env["ai.odoo20.audit"]._create_event(
                 "provider_test", "error", "provider_test_failed", request_id
             )
-            raise UserError(_("Connection test failed: %s") % str(exc)) from exc
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": _("AI connection test failed"),
+                    "message": _("Connection test failed: %s") % str(exc),
+                    "type": "warning",
+                    "sticky": True,
+                },
+            }
 
         if not answer:
             self.env["ai.odoo20.audit"]._create_event(
                 "provider_test", "error", "provider_test_empty_response", request_id
             )
-            raise UserError(_("The provider responded without a usable answer."))
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": _("AI connection test failed"),
+                    "message": _("The provider responded without a usable answer."),
+                    "type": "warning",
+                    "sticky": True,
+                },
+            }
 
         # Save only after a successful real inference request.
         self.execute()
