@@ -179,3 +179,7 @@ class TestAIWorkspaceAccess(TransactionCase):
         )
         self.assertEqual(admin_event.actor_id, self.user_a)
         self.assertEqual(admin_event.reason_code, "completed")
+        with self.assertRaises(AccessError):
+            admin_event.write({"reason_code": "tampered"})
+        with self.assertRaises(AccessError):
+            admin_event.unlink()
