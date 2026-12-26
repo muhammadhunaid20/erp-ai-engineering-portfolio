@@ -128,6 +128,11 @@ export class AIOdoo20Chatbot extends Component {
 
     async clearConversation() {
         const conversationId = this.state.conversationId;
+        if (conversationId && !window.confirm(
+            "Delete this conversation and all of its stored messages?"
+        )) {
+            return;
+        }
         if (conversationId) {
             try {
                 const result = await rpc("/ai_odoo20/history/clear", {
