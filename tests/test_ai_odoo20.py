@@ -302,6 +302,21 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('aria-label="Delete this conversation"', template)
         self.assertIn('this.state.sending || this.state.loadingHistory', template)
 
+    def test_chatbot_accessibility_error_keyboard_and_mobile_contract(self):
+        javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
+        template = (ADDON / "static/src/components/chatbot/chatbot.xml").read_text()
+        styles = (ADDON / "static/src/components/chatbot/chatbot.scss").read_text()
+        self.assertIn('event.key === "Escape"', javascript)
+        self.assertIn("this.state.sending", javascript)
+        self.assertIn("The assistant returned an empty response.", javascript)
+        self.assertIn("role=\"log\" aria-live=\"polite\"", template)
+        self.assertIn('role="status"', template)
+        self.assertIn('aria-label="Close AI assistant"', template)
+        self.assertIn('aria-label="Open AI assistant"', template)
+        self.assertIn("@media", styles)
+        self.assertIn("100vw", styles)
+        self.assertIn("focus-visible", styles)
+
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
         self.assertIn("import { Component, proxy } from \"@odoo/owl\";", javascript)
