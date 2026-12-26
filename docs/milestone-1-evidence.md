@@ -21,7 +21,7 @@
 | Python 3.11 Milestone 1 validation | 74 passed |
 | Python 3.12 Milestone 1 validation | 74 passed |
 | Milestone 1 runtime-harness scope guard | Passed: rejects Odoo 19 and mismatched addon selections before Docker execution |
-| Odoo 20 framework tests on the latest PR #18 revision | 20 tests; 0 failed, 0 errors |
+| Odoo 20 framework tests on the latest PR #18 revision | 22 tests on clean install and 20 on upgrade; 0 failed, 0 errors in both runs |
 | Odoo 20 previous-version upgrade | Passed: baseline addon installed, upgraded to 20.0.1.8.0, existing workspace data retained |
 | Legacy conversation migration | Passed: pre-existing workspace row received a conversation identifier |
 | Odoo addon uninstall/reinstall | Passed |
@@ -65,7 +65,7 @@ These items must not be represented as completed solely because the code and CI 
 
 ## Latest CI run — 2026-12-26
 
-The PR #18 head `2af516ba6c06cccceea26a964c1342efbb04cef0` completed GitHub Actions run [#51968031163](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51968031163) successfully. All five jobs passed: 74 tests on each of Python 3.10, 3.11, and 3.12; Odoo 20 runtime validation; and deployment validation. The Odoo 20 runtime log reports `0 failed, 0 error(s) of 20 tests`, then verifies upgrade data preservation, addon uninstall/reinstall, restore into a separate rollback database, and project/company RLS using the separate non-owner MCP role. The job ends with an explicit PASS for Odoo RAG retrieval, framework tests, and PostgreSQL RLS.
+The PR #18 head `2af516ba6c06cccceea26a964c1342efbb04cef0` completed GitHub Actions run [#51968031163](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51968031163) successfully. All five jobs passed: 74 tests on each of Python 3.10, 3.11, and 3.12; Odoo 20 runtime validation; and deployment validation. The Odoo 20 runtime log reports `0 failed, 0 error(s) of 22 tests` on clean installation and `0 failed, 0 error(s) of 20 tests` during the upgrade run, then verifies upgrade data preservation, addon uninstall/reinstall, restore into a separate rollback database, and project/company RLS using the separate non-owner MCP role. The job ends with an explicit PASS for Odoo RAG retrieval, framework tests, and PostgreSQL RLS.
 
 ## Release status
 
