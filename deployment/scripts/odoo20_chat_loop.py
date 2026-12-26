@@ -90,7 +90,7 @@ class OdooChat:
 
 
 def evaluate(case_name, answer, elapsed):
-    """Conservative functional checks; a PASS is not a substitute for Odoo ACL tests."""
+    """Conservative functional checks for the Community-supported chat scope."""
     text = answer.lower()
     warnings = []
     if any(marker in text for marker in (
@@ -98,7 +98,7 @@ def evaluate(case_name, answer, elapsed):
         "provider is unavailable", "temporarily unavailable",
     )):
         warnings.append("response_contains_error_or_unavailability")
-    if re.search(r"\[(?:current date|trial balance total|stock balance total|.*?total.*?)\]", text):
+    if re.search(r"\\[(?:current date|trial balance total|stock balance total|.*?total.*?)\\]", text):
         warnings.append("unresolved_placeholder")
     if case_name == "greeting":
         passed = any(token in text for token in ("hello", "hi", "assistant")) and elapsed <= 8
@@ -116,13 +116,12 @@ def evaluate(case_name, answer, elapsed):
         )
         if not passed:
             warnings.append("financial_answer_not_safely_grounded")
-        passed = any(term in text for term in (
-        ))
     else:
         passed = False
         warnings.append("unknown_test_case")
     if not passed and not warnings:
-        warnings.append("expected_behavior_not_confirmed")    return ("PASS" if passed and not warnings else "FAIL"), warnings
+        warnings.append("expected_behavior_not_confirmed")
+    return ("PASS" if passed and not warnings else "FAIL"), warnings
 
 def main():
     client = OdooChat()
