@@ -44,3 +44,4 @@ def test_chatbot_declares_and_uses_focus_targets():
     assert "useEffect" in component
     assert "this.composerRef.el" in component
     assert "this.launcherRef.el" in component
+    assert "this._assistantWasOpened" in component
