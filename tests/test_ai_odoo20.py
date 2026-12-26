@@ -145,6 +145,8 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("access_ai_odoo20_audit_system", access)
         self.assertNotIn("access_ai_odoo20_audit_user", access)
         self.assertIn('request.env["ai.odoo20.audit"]._create_event(', controller)
+        self.assertIn('has_group("base.group_user")', controller)
+        self.assertIn('self._require_internal_user()', controller)
 
     def test_odoo_rag_validates_bounds_and_embedding_response_shape(self):
         rag = (ADDON / "models/knowledge_rag.py").read_text()
