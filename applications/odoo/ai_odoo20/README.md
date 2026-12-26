@@ -97,6 +97,21 @@ unset ODOO20_BROWSER_PASSWORD
 
 Optionally set `ODOO20_BROWSER_PATHS` to comma-separated same-origin backend paths, for example `/web,/web#action=123`. Use a dedicated non-production internal user with the addon installed. The script performs UI-only checks and does not verify provider inference, ACL correctness, or production deployment configuration. Browser results must be saved as release evidence after execution.
 
+## Local authenticated chatbot regression loop
+
+From the repository root, use the dedicated non-production Odoo 20 database and a least-privilege internal test user:
+
+```bash
+read -r -p "Odoo database: " ODOO_DB
+read -r -p "Odoo login: " ODOO_LOGIN
+read -r -s -p "Odoo password: " ODOO_PASSWORD; echo
+export ODOO_DB ODOO_LOGIN ODOO_PASSWORD
+python3 deployment/scripts/odoo20_chat_loop.py
+unset ODOO_PASSWORD
+```
+
+The runner authenticates through Odoo JSON-RPC and tests greeting latency, active-company/access context, reporting-date limitations, and safe Trial Balance versus Stock Balance handling. It appends responses to `odoo20-chat-results.jsonl`; treat that file as confidential and never commit it. It does not prove ACL/record-rule isolation or live RAG relevance; those require the dedicated evaluation fixtures and multi-user tests.
+
 ## Verification
 
 The Milestone 1 CI installs this addon into a disposable Odoo 20 database only. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing. The optional browser harness preflight is unit-tested in CI; the real browser run remains an operator acceptance step.
