@@ -366,4 +366,4 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertEqual(result["company_id"], self.env.company.id)
         self.assertEqual(result["sampled_moves"], 0)
         self.assertFalse(result["sample_truncated"])
-        self.assertTrue(any("not proof" in item for item in result["limitations"]))
+        self.assertTrue(any("No monetary amounts or totals were calculated" in item for item in result["limitations"]))
