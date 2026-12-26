@@ -51,6 +51,10 @@ class Odoo20ResponseGuardrailTests(unittest.TestCase):
             ):
                 guardrails.validate_ai_response(answer, self.context)
 
+    def test_ordinary_source_of_truth_prose_is_not_mistaken_for_a_citation(self):
+        answer = "Odoo is the source of truth for balances; chunk size is a retrieval setting."
+        self.assertEqual(guardrails.validate_ai_response(answer, []), answer)
+
     def test_citation_without_retrieved_context_is_rejected(self):
         with self.assertRaises(guardrails.AIResponseValidationError):
             guardrails.validate_ai_response(
