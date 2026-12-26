@@ -321,7 +321,9 @@ class AddonContractTests(unittest.TestCase):
 
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
-        self.assertIn("import { Component, proxy } from \"@odoo/owl\";", javascript)
+        self.assertIn("import { Component, proxy, useEffect, useRef } from \"@odoo/owl\";", javascript)
+        self.assertIn("this.composerRef.el", javascript)
+        self.assertIn("this.launcherRef.el", javascript)
         self.assertIn("this.state = proxy({", javascript)
         self.assertIn("this.state.isOpen", javascript)
         self.assertIn("this.state.messages", javascript)
