@@ -7,7 +7,7 @@ from odoo.http import request
 
 from ..models.ai_odoo20_workspace import SYSTEM_PROMPT
 from ..models.llm_provider import LLMError
-from ..models.knowledge_rag import search_knowledge, KnowledgeRAGError
+from ..models.knowledge_rag import search_knowledge
 
 _logger = logging.getLogger(__name__)
 
