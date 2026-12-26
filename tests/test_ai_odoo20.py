@@ -158,6 +158,11 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('"chunk_index": row[2]', rag)
         self.assertIn('Knowledge embedding dimensions are invalid.', rag)
 
+    def test_erp_route_selection_uses_word_boundaries(self):
+        model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
+        self.assertIn('re.search(r"\\b{}\\b"', model)
+        self.assertIn('if " " in keyword', model)
+
     def test_conversation_lifecycle_is_scoped_and_deletable(self):
         model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
         controller = (ADDON / "controllers/chatbot.py").read_text()
