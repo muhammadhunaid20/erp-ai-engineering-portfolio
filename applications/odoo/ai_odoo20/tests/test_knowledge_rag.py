@@ -29,7 +29,7 @@ class TestKnowledgeRAGScope(TransactionCase):
             "name": "RAG isolation test company",
         })
         project_key = "odoo20_rag_scope_test"
-        self.env["ir.config_parameter"].sudo().set_param(
+        self.env["ir.config_parameter"].sudo().set_str(
             "ai_odoo20.rag_project_key", project_key
         )
 
