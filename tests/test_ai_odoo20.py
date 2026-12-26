@@ -146,6 +146,13 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("this.state = proxy({", javascript)
         self.assertIn("this.state.isOpen", javascript)
         self.assertIn("this.state.messages", javascript)
+        self.assertIn('event.key === "Escape"', javascript)
+        self.assertIn('Do not surface raw RPC/server details', javascript)
+        self.assertIn('AI assistant is temporarily unavailable.', javascript)
+        template = (ADDON / "static/src/components/chatbot/chatbot.xml").read_text()
+        self.assertIn('role="dialog"', template)
+        self.assertIn('aria-controls="o_ai_odoo20_chatbot_panel"', template)
+        self.assertIn('role="status"', template)
 
 
 if __name__ == "__main__":
