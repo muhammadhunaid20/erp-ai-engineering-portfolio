@@ -61,11 +61,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate disposable Odoo 20 runtime Compose
         run: docker compose -f deployment/tests/odoo-runtime.compose.yaml config -q
       - name: Install AI Odoo 20 addon and run Odoo framework tests
         env:
           ODOO_VERSION: '20.0'
+          MILESTONE1_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash ./scripts/test_odoo_runtime.sh
 
   deployment-validation:
