@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+import uuid
 from datetime import timedelta
 
 from odoo import _, fields, models
@@ -90,6 +91,13 @@ class AIOdoo20Workspace(models.Model):
     company_id = fields.Many2one(
         "res.company", string="Company", required=True,
         default=lambda self: self.env.company, index=True,
+    )
+    conversation_id = fields.Char(
+        string="Conversation",
+        required=True,
+        default=lambda self: str(uuid.uuid4()),
+        index=True,
+        copy=False,
     )
     prompt = fields.Text(string="AI Prompt")
     response = fields.Text(string="AI Response", readonly=True)
