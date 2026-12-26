@@ -106,13 +106,32 @@ if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
         ('[1,' || repeat('0,', 766) || '0]')::vector, \
         '{}'::jsonb, repeat('e', 64), 0);"
 fi
-printf 'Installing addon and running framework tests...\n'
-compose run --rm --no-deps odoo-test
+if [[ "$ODOO_ADDON" == "ai_odoo20" && -n "$MILESTONE1_BASE_SHA" ]]; then
+  printf 'Preparing the previous supported AI Odoo 20 addon revision for upgrade testing...\n'
+  if ! git cat-file -e "$MILESTONE1_BASE_SHA^{commit}" 2>/dev/null; then
+    git fetch --no-tags origin "$MILESTONE1_BASE_SHA"
+  fi
+  PREVIOUS_ADDON_ROOT="$(mktemp -d)"
+  git archive "$MILESTONE1_BASE_SHA" applications/odoo/ai_odoo20 | tar -x -C "$PREVIOUS_ADDON_ROOT"
+  PREVIOUS_ADDON_PATH="$PREVIOUS_ADDON_ROOT/applications/odoo/ai_odoo20"
+  if [[ ! -f "$PREVIOUS_ADDON_PATH/__manifest__.py" ]]; then
+    printf 'Could not extract the previous AI Odoo 20 addon revision.\n' >&2
+    exit 1
+  fi
+  ODOO_ADDON_PATH="$PREVIOUS_ADDON_PATH"
+  printf 'Installing the previous supported addon version before upgrade...\n'
+  run_odoo_cli \
+    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+    --init="$ODOO_INIT_MODULES" --stop-after-init --without-demo=all \
+    --max-cron-threads=0 --workers=0 --log-level=warn
+else
+  ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
+  printf 'Installing addon and running framework tests...\n'
+  compose run --rm --no-deps odoo-test
+fi
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
-  run_odoo_cli() {
-    compose run --rm --no-deps -T odoo-test odoo "$@"
-  }
-
   printf 'Creating an application record before upgrade...\n'
   run_odoo_cli shell \
     --database=ai_odoo_runtime --db_host=db --db_port=5432 \
@@ -129,13 +148,15 @@ PY
   printf 'Creating a disposable PostgreSQL backup for rollback verification...\n'
   compose exec -T db pg_dump -U postgres -Fc -d ai_odoo_runtime -f /tmp/ai_odoo_runtime_before_lifecycle.dump
 
-  printf 'Verifying in-place addon upgrade preserves application data...\n'
+  printf 'Verifying upgrade to the current AI Odoo 20 addon revision preserves application data...\n'
+  ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
   run_odoo_cli \
     --database=ai_odoo_runtime --db_host=db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
-    --update=ai_odoo20 --stop-after-init --without-demo=all \
-    --max-cron-threads=0 --workers=0 --log-level=warn
+    --update=ai_odoo20 --test-enable --test-tags=/ai_odoo20 \
+    --stop-after-init --without-demo=all \
+    --max-cron-threads=0 --workers=0 --log-level=test
 
   run_odoo_cli shell \
     --database=ai_odoo_runtime --db_host=db --db_port=5432 \
@@ -182,6 +203,11 @@ PY
   compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
     "CREATE DATABASE ai_odoo_runtime_rollback OWNER odoo;"
   compose exec -T db pg_restore --exit-on-error -U postgres -d ai_odoo_runtime_rollback /tmp/ai_odoo_runtime_before_lifecycle.dump
+  if [[ -n "$PREVIOUS_ADDON_PATH" ]]; then
+    ODOO_ADDON_PATH="$PREVIOUS_ADDON_PATH"
+  else
+    ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
+  fi
   run_odoo_cli shell \
     --database=ai_odoo_runtime_rollback --db_host=db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
