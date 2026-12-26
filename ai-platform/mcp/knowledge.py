@@ -81,8 +81,8 @@ def ingest_text(conn, *, project_key: str, source: str, content: str,
         for index, (chunk, vector) in enumerate(zip(chunks, vectors)):
             cur.execute(
                 """INSERT INTO ai_knowledge_chunks
-                   (project_key, company_id, source, content, embedding, metadata, content_sha256, chunk_index)
-                   VALUES (%s,%s,%s,%s,%s::vector,%s::jsonb,%s,%s)""",
+                   (project_key, company_id, shared_approved, source, content, embedding, metadata, content_sha256, chunk_index)
+                   VALUES (%s,%s,%s,%s,%s,%s::vector,%s::jsonb,%s,%s)""",
                 (project_key, company_id, bool(shared_approved) if company_id is None else False,
                  source, chunk, _vector_literal(vector), json.dumps(metadata or {}), digest, index),
             )
