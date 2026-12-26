@@ -45,8 +45,27 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+pull_with_retry() {
+  local image="$1"
+  local attempt
+  for attempt in 1 2 3; do
+    if docker pull "$image"; then
+      return 0
+    fi
+    if [[ "$attempt" -lt 3 ]]; then
+      printf 'Image pull failed for %s (attempt %s/3); retrying after a short delay...\n' "$image" "$attempt" >&2
+      sleep 5
+    fi
+  done
+  printf 'Unable to pull required image after 3 attempts: %s\n' "$image" >&2
+  return 1
+}
+
 printf 'Validating disposable Odoo %s runtime harness for %s...\n' "$ODOO_VERSION" "$ODOO_ADDON"
 compose config -q
+# Retry transient registry/network failures before Compose starts the disposable DB.
+pull_with_retry postgres:16
+pull_with_retry "odoo:$ODOO_VERSION"
 compose up -d --wait db
 printf 'Installing addon and running framework tests (first run downloads the Odoo image)...\n'
 compose run --rm --no-deps odoo-test
