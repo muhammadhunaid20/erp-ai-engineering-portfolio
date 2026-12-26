@@ -44,3 +44,46 @@ services:
       - --max-cron-threads=0
       - --workers=0
       - --log-level=test
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  odoo-web:
+    image: odoo:${ODOO_VERSION:-20.0}
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo-runtime-test
+    ports:
+      - "127.0.0.1:8069:8069"
+    volumes:
+      - ${ODOO_ADDON_PATH:-../../applications/odoo/ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
+    command:
+      - odoo
+      - --database=ai_odoo_runtime
+      - --db_host=db
+      - --db_port=5432
+      - --db_user=odoo
+      - --db_password=odoo-runtime-test
+      - --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
+      - --http-port=8069
+      - --max-cron-threads=0
+      - --workers=0
+      - --log-level=warn
+
+volumes:
+  ollama_data:
