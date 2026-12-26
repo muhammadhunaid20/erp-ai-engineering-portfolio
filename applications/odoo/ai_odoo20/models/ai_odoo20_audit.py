@@ -30,7 +30,7 @@ class AIOdoo20Audit(models.Model):
         required=True,
         readonly=True,
         default=lambda self: (
-            self.env["ir.config_parameter"].sudo().get_param(
+            self.env["ir.config_parameter"].sudo().get_str(
                 "ai_odoo20.rag_project_key"
             ) or "project_a"
         ),
@@ -77,7 +77,7 @@ class AIOdoo20Audit(models.Model):
             "actor_id": self.env.uid,
             "company_id": self.env.company.id,
             "project_key": (
-                self.env["ir.config_parameter"].sudo().get_param(
+                self.env["ir.config_parameter"].sudo().get_str(
                     "ai_odoo20.rag_project_key"
                 ) or "project_a"
             ),
