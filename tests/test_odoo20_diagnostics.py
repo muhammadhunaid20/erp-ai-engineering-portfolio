@@ -146,7 +146,7 @@ class Odoo20DiagnosticTests(unittest.TestCase):
                 "date_created": {},
             },
             rows=[
-                {"id": 1, "name": "Failed task", "state": "failed", "date_started": None},
+                {"id": 1, "name": "F" * 200, "state": "failed", "date_started": None},
                 {"id": 2, "name": "Stuck task", "state": "started", "date_started": "2020-01-01 00:00:00"},
                 {"id": 3, "name": "Recent task", "state": "started", "date_started": "2099-01-01 00:00:00"},
             ],
@@ -164,6 +164,7 @@ class Odoo20DiagnosticTests(unittest.TestCase):
         )
         self.assertIn(("company_id", "=", 9), queue.calls[0]["domain"])
         self.assertNotIn("exc_info", result["items"][0])
+        self.assertEqual(len(result["items"][0]["name"]), 120)
 
     def test_queue_diagnostics_require_system_administrator(self):
         queue = FakeModel(
