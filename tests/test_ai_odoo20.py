@@ -150,6 +150,16 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('has_group("base.group_user")', controller)
         self.assertIn('self._require_internal_user()', controller)
 
+    def test_odoo20_uses_typed_config_parameter_api(self):
+        for relative in (
+            "models/ai_odoo20_audit.py",
+            "models/knowledge_rag.py",
+        ):
+            source = (ADDON / relative).read_text()
+            with self.subTest(path=relative):
+                self.assertIn(".get_str(", source)
+                self.assertNotIn(".get_param(", source)
+
     def test_odoo_rag_validates_bounds_and_embedding_response_shape(self):
         rag = (ADDON / "models/knowledge_rag.py").read_text()
         self.assertIn('len(query) > 4000', rag)
