@@ -50,7 +50,7 @@ class TestAIWorkspaceAccess(TransactionCase):
         })
 
         self.diagnostic_user = False
-        if "stock.valuation.layer" in self.env:
+        if "stock.move" in self.env and {"value", "account_move_id", "quantity"}.issubset(self.env["stock.move"]._fields):
             self.diagnostic_user = users.create({
                 "name": "AI valuation diagnostic user",
                 "login": "ai-valuation-diagnostic-user",
@@ -351,6 +351,6 @@ class TestAIWorkspaceAccess(TransactionCase):
         result = diagnose_inventory_valuation(self.env(user=self.diagnostic_user))
         self.assertEqual(result["status"], "clear_in_sample")
         self.assertEqual(result["company_id"], self.env.company.id)
-        self.assertEqual(result["sampled_layers"], 0)
+        self.assertEqual(result["sampled_moves"], 0)
         self.assertFalse(result["sample_truncated"])
         self.assertTrue(any("not proof" in item for item in result["limitations"]))
