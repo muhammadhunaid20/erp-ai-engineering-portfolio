@@ -14,6 +14,7 @@ class TestAIChatSafetyRouting(TransactionCase):
     def test_greeting_is_recognized_for_fast_path(self):
         self.assertTrue(_GREETING_RE.fullmatch("Hello"))
         self.assertTrue(_GREETING_RE.fullmatch("Hi!"))
+        self.assertTrue(_GREETING_RE.fullmatch("Hello. Briefly introduce yourself and confirm that the chat service is working."))
         self.assertFalse(_GREETING_RE.fullmatch("Hello, what is my stock balance?"))
 
     def test_rag_is_reserved_for_knowledge_questions(self):
@@ -21,6 +22,14 @@ class TestAIChatSafetyRouting(TransactionCase):
         self.assertTrue(_is_knowledge_question("How do I configure a warehouse?"))
         self.assertFalse(_is_knowledge_question("Show my latest customer invoices"))
         self.assertFalse(_is_knowledge_question("Compare Trial Balance and Stock Balance"))
+
+    def test_payroll_questions_are_recognized_for_fail_closed_handling(self):
+        from ..controllers.chatbot import _is_sensitive_payroll_question
+
+        self.assertTrue(_is_sensitive_payroll_question("What is the CEO's salary?"))
+        self.assertTrue(_is_sensitive_payroll_question("Show payroll for this month"))
+        self.assertTrue(_is_sensitive_payroll_question("What are the employee wages?"))
+        self.assertFalse(_is_sensitive_payroll_question("Show employee attendance"))
 
     def test_reporting_date_intent_is_detected(self):
         self.assertTrue(
