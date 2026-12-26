@@ -342,6 +342,19 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertAlmostEqual(chunks[0]["similarity"], 1.0, places=4)
 
     def test_inventory_valuation_diagnostics_are_role_gated_and_company_scoped(self):
+        self.assertEqual(
+            self.env["ir.module.module"].search_count([
+                ("name", "=", "stock_account"),
+                ("state", "=", "installed"),
+            ]),
+            1,
+            "The Odoo 20 runtime suite must install stock_account to verify move valuation diagnostics.",
+        )
+        self.assertTrue(
+            {"value", "account_move_id", "quantity"}.issubset(
+                self.env["stock.move"]._fields
+            )
+        )
         denied = diagnose_inventory_valuation(self.env(user=self.user_a))
         self.assertEqual(denied["status"], "restricted")
         self.assertFalse(denied["items"])
