@@ -69,6 +69,7 @@ pull_with_retry "odoo:$ODOO_VERSION"
 compose up -d --wait db
 printf 'Installing addon and running framework tests (first run downloads the Odoo image)...\n'
 compose run --rm --no-deps odoo-test
+if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
 printf 'Applying the shared knowledge schema with the database administrator...\n'
 compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/ai-knowledge-migration.sql
 compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
@@ -79,3 +80,7 @@ compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
 printf 'Verifying project/company RLS using the non-superuser Odoo application role...\n'
 compose exec -T db psql -U odoo -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
 printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s; PostgreSQL RLS checks passed.\n' "$ODOO_ADDON" "$ODOO_VERSION"
+fi
+if [[ "$ODOO_ADDON" != "ai_odoo20" ]]; then
+  printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s.\n' "$ODOO_ADDON" "$ODOO_VERSION"
+fi
