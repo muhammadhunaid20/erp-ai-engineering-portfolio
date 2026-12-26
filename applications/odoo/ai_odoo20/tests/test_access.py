@@ -40,6 +40,19 @@ class TestAIWorkspaceAccess(TransactionCase):
         with self.assertRaises(AccessError):
             workspace.with_user(self.user_b).read(["name"])
 
+    def test_hr_context_is_not_retrieved_without_hr_role(self):
+        # A normal internal user must not receive HR records simply because
+        # the user asks about an employee. The role gate is checked before
+        # any model search_read, and the ORM environment is never sudoed.
+        context = self.env["ai.odoo20.workspace"].with_user(
+            self.user_a
+        )._get_authorized_erp_context("show employee details and attendance")
+        self.assertFalse(context["records"])
+        self.assertTrue(any(
+            "lacks the required Odoo role" in item
+            for item in context["limitations"]
+        ))
+
     def test_unconfigured_provider_is_not_silently_ollama(self):
         # Fresh CI database has no provider parameters. Verify the safe default.
         workspace = self.env["ai.odoo20.workspace"]
