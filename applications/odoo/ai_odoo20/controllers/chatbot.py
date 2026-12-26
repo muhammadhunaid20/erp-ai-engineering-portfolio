@@ -249,9 +249,11 @@ class AIOdoo20ChatController(http.Controller):
         rows = workspace.search_read(
             domain + [("conversation_id", "=", conversation_id)],
             fields=["prompt", "response", "create_date"],
-            limit=limit,
+            limit=limit + 1,
             order="id desc",
         )
+        truncated = len(rows) > limit
+        rows = rows[:limit]
         rows.reverse()
         self._audit_event(
             "history_read", "allowed", "conversation_history_returned",
@@ -259,6 +261,7 @@ class AIOdoo20ChatController(http.Controller):
         )
         return {
             "conversation_id": conversation_id,
+            "truncated": truncated,
             "messages": [
                 {"role": role, "content": content, "created_at": row["create_date"]}
                 for row in rows
