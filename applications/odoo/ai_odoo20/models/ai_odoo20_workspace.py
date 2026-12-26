@@ -95,6 +95,15 @@ class AIOdoo20Workspace(models.Model):
     _description = "AI Odoo 20 App"
     _order = "write_date desc, id desc"
 
+    def init(self):
+        # Existing workspace turns predate conversation grouping. Give each legacy
+        # turn a stable conversation ID so history remains accessible after upgrade.
+        self.env.cr.execute("""
+            UPDATE ai_odoo20_workspace
+               SET conversation_id = gen_random_uuid()::text
+             WHERE conversation_id IS NULL OR conversation_id = ''
+        """)
+
     name = fields.Char(string="Task Name", required=True)
     user_id = fields.Many2one(
         "res.users", string="Owner", required=True, readonly=True,
