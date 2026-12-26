@@ -7,9 +7,9 @@
 - Previous `develop` baseline: `7a06e4a515c113478f3972ad2e5b71257b14bf2d`.
 - Previous addon version: `20.0.1.7.0`.
 - Milestone 1 addon version: `20.0.1.8.0`.
-- Latest reviewed feature revision: `cf47056d515e15eb031a56b1aadea03f681b9cf1`.
+- Latest reviewed feature revision: `ee3c2ab241d3788bad4065c835083742b691fb02`.
 - Earlier detailed lifecycle/RLS evidence revision: `a44037c11b8829de92af176ca623c0f290a0eca9`.
-- Latest verification run: [GitHub Actions run #606](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51885735275).
+- Latest verification runs: [GitHub Actions run #618](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51915622885) and [run #617](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51915627089), both successful on the latest revision.
 - Earlier detailed lifecycle/RLS evidence run: [GitHub Actions run #605](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51885256569).
 - Pull request: [#18 — Milestone 1: Odoo 20 chat history and security](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18).
 
@@ -17,9 +17,10 @@
 
 | Check | Result |
 |---|---|
-| Python 3.10 repository/Milestone 1 validation | 67 passed |
-| Python 3.11 repository/Milestone 1 validation | 67 passed |
-| Python 3.12 repository/Milestone 1 validation | 67 passed |
+| Python 3.10 Milestone 1 validation | 69 passed |
+| Python 3.11 Milestone 1 validation | 69 passed |
+| Python 3.12 Milestone 1 validation | 69 passed |
+| Milestone 1 runtime-harness scope guard | Passed: rejects Odoo 19 and mismatched addon selections before Docker execution |
 | Odoo 20 framework tests | 14 post-install tests; 16 module tests reported; 0 failed, 0 errors |
 | Odoo 20 previous-version upgrade | Passed: baseline addon installed, upgraded to 20.0.1.8.0, existing workspace data retained |
 | Legacy conversation migration | Passed: pre-existing workspace row received a conversation identifier |
@@ -60,6 +61,6 @@ These items must not be represented as completed solely because the code and CI 
 
 ## Release status
 
-The latest CI run (#606) passed on `cf47056d515e15eb031a56b1aadea03f681b9cf1`: all five jobs succeeded, including 67 Python tests on Python 3.10, 3.11, and 3.12, Odoo 20 runtime installation/framework tests, lifecycle and PostgreSQL RLS verification, shared Compose validation, and MCP image smoke tests. The earlier run (#605) remains the detailed recorded evidence for the upgrade/uninstall/rollback and RLS test counts. The latest run did **not** execute the live model evaluation dataset or a browser-driven UI test; those remain open. The remaining acceptance evidence is listed explicitly rather than being treated as complete.
+Runs #617 and #618 passed on `ee3c2ab241d3788bad4065c835083742b691fb02`: all five jobs succeeded, including 69 Python tests on Python 3.10, 3.11, and 3.12, the explicit Odoo 20-only runtime harness guard, Odoo 20 runtime installation/framework tests, shared Compose validation, and MCP image smoke tests. The earlier run (#605) remains the detailed recorded evidence for the upgrade/uninstall/rollback and RLS test counts. Neither latest run executed the live model evaluation dataset or a browser-driven UI test; those remain open. The remaining acceptance evidence is listed explicitly rather than being treated as complete.
 
 PR #18 remains a draft and has not been merged into `develop` or `main`. No Odoo 19 or ERPNext adapter implementation or validation is included in this milestone.
