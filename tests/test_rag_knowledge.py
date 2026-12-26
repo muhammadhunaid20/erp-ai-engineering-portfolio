@@ -29,6 +29,42 @@ class ChunkingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Only UTF-8"):
             rag.ingest_file(None, project_key="p1", path="secret.pdf")
 
+
+    def test_shared_ingestion_persists_explicit_approval_flag(self):
+        class Cursor:
+            def __init__(self): self.calls = []
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params): self.calls.append((query, params))
+        class Connection:
+            def __init__(self): self.last = Cursor(); self.committed = False
+            def cursor(self): return self.last
+            def commit(self): self.committed = True
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            rag.ingest_text(conn, project_key="p1", source="policy.md",
+                            content="Approved policy", shared_approved=True)
+        insert_sql, insert_params = conn.last.calls[-1]
+        self.assertIn("shared_approved", insert_sql)
+        self.assertIs(insert_params[2], True)
+        self.assertTrue(conn.committed)
+
+    def test_company_private_ingestion_cannot_be_marked_shared(self):
+        class Cursor:
+            def __init__(self): self.calls = []
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params): self.calls.append((query, params))
+        class Connection:
+            def __init__(self): self.last = Cursor()
+            def cursor(self): return self.last
+            def commit(self): pass
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            rag.ingest_text(conn, project_key="p1", source="internal.md",
+                            content="Private policy", company_id=7, shared_approved=True)
+        self.assertIs(conn.last.calls[-1][1][2], False)
+
     def test_project_scope_and_company_filter_are_in_query(self):
         class Cursor:
             description = []
