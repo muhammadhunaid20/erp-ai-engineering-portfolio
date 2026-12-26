@@ -45,3 +45,34 @@ class TestAIWorkspaceAccess(TransactionCase):
         workspace = self.env["ai.odoo20.workspace"]
         with self.assertRaises(UserError):
             workspace._get_llm_provider()
+
+
+    def test_failed_erp_query_does_not_abort_request_transaction(self):
+        from unittest.mock import patch
+        from ..models import ai_odoo20_workspace as workspace_module
+
+        route = {
+            "keywords": ["testrecords"],
+            "group": "base.group_user",
+            "models": ["res.partner"],
+            "fields": ["name"],
+        }
+        partner_model = self.env["res.partner"]
+
+        def fail_with_sql_error(records, **kwargs):
+            records.env.cr.execute(
+                "SELECT * FROM ai_odoo20_missing_table_for_regression_test"
+            )
+
+        with patch.dict(workspace_module.MODEL_ROUTES, {"regression": route}), patch.object(
+            type(partner_model), "search_read", fail_with_sql_error
+        ):
+            context = self.env["ai.odoo20.workspace"].with_user(
+                self.user_a
+            )._get_authorized_erp_context("testrecords regression")
+
+        self.assertTrue(context["limitations"])
+        # This succeeds only if the failed model query was rolled back to its
+        # savepoint instead of leaving the request cursor in an aborted state.
+        self.env.cr.execute("SELECT 1")
+        self.assertEqual(self.env.cr.fetchone()[0], 1)
