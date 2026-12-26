@@ -120,6 +120,38 @@ class ChunkingTests(unittest.TestCase):
         self.assertIn("company_id = %s AND %s IS NOT NULL", conn.last.query)
         self.assertEqual(conn.last.params[1:4], ("project-a", None, None))
 
+    def test_search_returns_stable_source_chunk_and_relevance_metadata(self):
+        from types import SimpleNamespace
+
+        class Cursor:
+            description = [
+                SimpleNamespace(name=name)
+                for name in ("id", "source", "chunk_index", "content", "company_id", "metadata", "similarity")
+            ]
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params): self.query, self.params = query, params
+            def fetchall(self):
+                return [(42, "policy.md", 3, "approved policy", None, {"kind": "policy"}, 0.91)]
+
+        class Connection:
+            def cursor(self):
+                self.last = Cursor()
+                return self.last
+
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            results = rag.search_knowledge(conn, project_key="project-a", query="policy")
+        self.assertEqual(results, [{
+            "id": 42,
+            "source": "policy.md",
+            "chunk_index": 3,
+            "content": "approved policy",
+            "company_id": None,
+            "metadata": {"kind": "policy"},
+            "similarity": 0.91,
+        }])
+
     def test_project_scope_and_company_filter_are_in_query(self):
         class Cursor:
             description = []
