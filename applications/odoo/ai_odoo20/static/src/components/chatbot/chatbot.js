@@ -156,6 +156,11 @@ export class AIOdoo20Chatbot extends Component {
     }
 
     onKeydown(event) {
+        if (event.key === "Escape" && this.state.showHistory) {
+            event.preventDefault();
+            this.state.showHistory = false;
+            return;
+        }
         if (event.key === "Escape" && this.state.isOpen) {
             event.preventDefault();
             this.toggleChat();
