@@ -96,6 +96,63 @@ class ProviderTests(unittest.TestCase):
             with self.subTest(body=body), self.assertRaisesRegex(provider.LLMError, "invalid response"):
                 adapter.generate("hi")
 
+    def test_all_providers_handle_timeout_and_unavailable_endpoint(self):
+        factories = (
+            lambda opener: provider.AnthropicProvider("secret", opener=opener),
+            lambda opener: provider.OpenAIProvider("secret", opener=opener),
+            lambda opener: provider.OllamaProvider(opener=opener),
+        )
+        for factory in factories:
+            for failure in (TimeoutError(), urllib.error.URLError("network unavailable")):
+                def opener(request, timeout, error=failure):
+                    raise error
+                with self.subTest(provider=factory, failure=type(failure).__name__):
+                    with self.assertRaisesRegex(provider.LLMError, "Could not reach"):
+                        factory(opener).generate("hi")
+
+    def test_all_providers_reject_malformed_json_and_non_object_payloads(self):
+        factories = (
+            lambda opener: provider.AnthropicProvider("secret", opener=opener),
+            lambda opener: provider.OpenAIProvider("secret", opener=opener),
+            lambda opener: provider.OllamaProvider(opener=opener),
+        )
+        for factory in factories:
+            for body in (b"not json", b"[]"):
+                adapter = factory(lambda request, timeout, payload=body: FakeResponse(payload))
+                with self.subTest(provider=factory, body=body):
+                    with self.assertRaisesRegex(provider.LLMError, "invalid response"):
+                        adapter.generate("hi")
+
+    def test_all_providers_sanitize_http_authentication_errors(self):
+        factories = (
+            lambda opener: provider.AnthropicProvider("secret", opener=opener),
+            lambda opener: provider.OpenAIProvider("secret", opener=opener),
+            lambda opener: provider.OllamaProvider(opener=opener),
+        )
+        for factory in factories:
+            def opener(request, timeout):
+                raise urllib.error.HTTPError(
+                    request.full_url, 401, "unauthorized secret", {}, io.BytesIO(b"secret")
+                )
+            with self.subTest(provider=factory):
+                with self.assertRaises(provider.LLMError) as raised:
+                    factory(opener).generate("hi")
+                self.assertNotIn("secret", str(raised.exception))
+
+    def test_each_provider_rejects_empty_provider_specific_response(self):
+        cases = (
+            (lambda opener: provider.AnthropicProvider("secret", opener=opener),
+             {"content": []}),
+            (lambda opener: provider.OpenAIProvider("secret", opener=opener),
+             {"choices": []}),
+            (lambda opener: provider.OllamaProvider(opener=opener),
+             {"message": {}}),
+        )
+        for factory, payload in cases:
+            adapter = factory(lambda request, timeout, data=payload: FakeResponse(data))
+            with self.subTest(payload=payload), self.assertRaises(provider.LLMError):
+                adapter.generate("hi")
+
     def test_empty_provider_response_is_rejected(self):
         adapter = provider.OpenAIProvider(
             "secret", opener=lambda request, timeout: FakeResponse({"choices": []}),
