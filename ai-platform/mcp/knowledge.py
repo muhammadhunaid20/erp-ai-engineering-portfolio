@@ -101,7 +101,7 @@ def search_knowledge(conn, *, project_key: str, query: str,
     with conn.cursor() as cur:
         _set_scope(cur, project_key, company_id)
         cur.execute(
-            """SELECT source, content, company_id, metadata,
+            """SELECT id, source, chunk_index, content, company_id, metadata,
                       1 - (embedding <=> %s::vector) AS similarity
                FROM ai_knowledge_chunks
                WHERE project_key=%s
