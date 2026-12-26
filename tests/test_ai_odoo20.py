@@ -143,6 +143,8 @@ class AddonContractTests(unittest.TestCase):
         self.assertNotIn("prompt = fields.", audit_model)
         self.assertNotIn("response = fields.", audit_model)
         self.assertIn("access_ai_odoo20_audit_system", access)
+        audit_acl = next(line for line in access.splitlines() if line.startswith("access_ai_odoo20_audit_system,"))
+        self.assertIn(",base.group_system,r,", audit_acl)
         self.assertNotIn("access_ai_odoo20_audit_user", access)
         self.assertIn('request.env["ai.odoo20.audit"]._create_event(', controller)
         self.assertIn('has_group("base.group_user")', controller)
