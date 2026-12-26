@@ -182,8 +182,16 @@ class AIOdoo20Workspace(models.Model):
             "limitations": [],
         }
         terms = self._query_terms(question)
-        selected_routes = [route for route in MODEL_ROUTES.values()
-                           if any(keyword in (question or "").lower() for keyword in route["keywords"])]
+        question_text = (question or "").lower()
+        selected_routes = [
+            route for route in MODEL_ROUTES.values()
+            if any(
+                keyword in question_text
+                if " " in keyword
+                else bool(re.search(r"\\b{}\\b".format(re.escape(keyword)), question_text))
+                for keyword in route["keywords"]
+            )
+        ]
         if not selected_routes:
             result["limitations"].append("No supported ERP area was identified; no business records were retrieved.")
             return result
