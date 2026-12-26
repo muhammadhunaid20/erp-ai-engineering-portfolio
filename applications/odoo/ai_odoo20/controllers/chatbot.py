@@ -3,7 +3,7 @@ import logging
 import uuid
 
 from odoo import http
-from odoo.exceptions import UserError
+from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 
 from ..models.ai_odoo20_workspace import SYSTEM_PROMPT
@@ -14,6 +14,11 @@ _logger = logging.getLogger(__name__)
 
 
 class AIOdoo20ChatController(http.Controller):
+
+    @staticmethod
+    def _require_internal_user():
+        if not request.env.user.has_group("base.group_user"):
+            raise AccessError("The AI assistant is available to internal Odoo users only.")
 
     @staticmethod
     def _audit_event(action, decision, reason_code, request_id, conversation_id=None):
@@ -30,6 +35,7 @@ class AIOdoo20ChatController(http.Controller):
     )
     def chat(self, prompt=None, screen_context=None, conversation_id=None):
         """Answer and persist a chat turn using only the authenticated user's ERP access."""
+        self._require_internal_user()
         if not isinstance(prompt, str):
             return {"error": "Please enter a text question."}
         prompt = prompt.strip()
@@ -144,6 +150,7 @@ class AIOdoo20ChatController(http.Controller):
     )
     def history(self, limit=20, conversation_id=None):
         """Return one conversation visible to the authenticated user only."""
+        self._require_internal_user()
         try:
             limit = int(limit)
         except (TypeError, ValueError):
@@ -207,6 +214,7 @@ class AIOdoo20ChatController(http.Controller):
     )
     def clear_history(self, conversation_id=None):
         """Delete one conversation through the caller's normal ORM permissions."""
+        self._require_internal_user()
         if not isinstance(conversation_id, str) or len(conversation_id) > 36:
             return {"deleted": 0}
         try:
