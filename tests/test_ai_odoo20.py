@@ -243,6 +243,16 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('queue_job_health', diagnostics)
         self.assertIn('Never post, alter, or', workspace)
 
+    def test_controller_enforces_response_size_and_source_citation_guardrails(self):
+        controller = (ADDON / "controllers/chatbot.py").read_text()
+        guardrails = (ADDON / "models/response_guardrails.py").read_text()
+        workspace = (ADDON / "models/ai_odoo20_workspace.py").read_text()
+        self.assertIn("validate_ai_response(answer, knowledge_context)", controller)
+        self.assertIn("invalid_model_output", controller)
+        self.assertIn("MAX_RESPONSE_CHARS = 12000", guardrails)
+        self.assertIn("not present in retrieved context", guardrails)
+        self.assertIn("[source: filename; chunk_index: 0]", workspace)
+
     def test_system_prompt_separates_live_erp_facts_from_rag_and_requires_citations(self):
         model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
         self.assertIn("retrieved knowledge", model)
