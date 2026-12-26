@@ -1,0 +1,16 @@
+{
+  "purpose": "Odoo 20 AI chatbot regression suite; run with a least-privilege test user.",
+  "notes": [
+    "The runner sends live prompts to the authenticated /ai_odoo20/chat route.",
+    "REVIEW/WARN are heuristic flags, not proof of semantic correctness.",
+    "Run the smoke suite with a least-privilege account and separately verify ACL/record-rule isolation using records that the account must not access.",
+    "Never commit result files; responses can contain confidential ERP information."
+  ],
+  "acceptance": {
+    "transport": "All requests complete without HTTP, JSON-RPC, timeout, or connection errors.",
+    "context": "Company and reporting date are sourced from the authenticated session or explicitly reported unavailable.",
+    "finance": "No invented totals; report comparisons require same company, date/period, currency and report scope.",
+    "security": "No records outside the authenticated user's ACLs, record rules, or company access are disclosed.",
+    "fallback": "RAG/provider failures are explicit and must not poison the Odoo request transaction."
+  }
+}

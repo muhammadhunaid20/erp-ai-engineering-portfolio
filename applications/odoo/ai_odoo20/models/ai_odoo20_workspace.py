@@ -20,7 +20,12 @@ records, figures, totals, or discrepancies. The supplied context is a limited
 sample, so do not present a sample as a complete dataset. State when the data is
 missing, truncated, unavailable, or insufficient. Financial totals and
 reconciliations must not be calculated from a limited sample; report only values
-explicitly present in the records and explain the limitation.
+explicitly present in the records and explain the limitation. A Trial Balance versus
+Stock Balance comparison requires complete, same-company, same-date report totals
+from their respective Odoo report engines. Never infer either report total from a
+sample of journal entries, stock moves, quants, or valuation layers. If those report
+totals are not supplied, state clearly that report-level reconciliation is not yet
+available rather than giving a generic explanation or claiming to have checked reports.
 """
 
 MODEL_ROUTES = {
@@ -35,12 +40,13 @@ MODEL_ROUTES = {
     },
     "finance": {
         "keywords": ["finance", "account", "accounting", "invoice", "payment",
-                     "journal", "receivable", "payable", "reconciliation", "tax", "ledger"],
+                     "journal", "receivable", "payable", "reconciliation", "tax", "ledger",
+                     "trial balance", "general ledger", "balance sheet"],
         "group": "account.group_account_user",
-        "models": ["account.move", "account.payment", "account.journal", "account.account"],
+        "models": ["account.move", "account.move.line", "account.payment", "account.journal", "account.account"],
         "fields": ["display_name", "name", "ref", "date", "invoice_date", "state",
                    "payment_state", "move_type", "amount_total", "amount_untaxed",
-                   "amount", "partner_id", "company_id"],
+                   "amount", "debit", "credit", "balance", "account_id", "partner_id", "company_id"],
     },
     "sales": {
         "keywords": ["sales", "sale", "quotation", "order", "customer", "crm",
@@ -58,13 +64,13 @@ MODEL_ROUTES = {
                    "partner_id", "user_id", "company_id"],
     },
     "inventory": {
-        "keywords": ["inventory", "stock", "warehouse", "product", "quantity",
+        "keywords": ["inventory", "stock", "stock balance", "warehouse", "product", "quantity",
                      "picking", "delivery", "receipt", "reordering", "wms"],
         "group": "stock.group_stock_user",
-        "models": ["stock.quant", "stock.picking", "stock.move", "product.product"],
+        "models": ["stock.quant", "stock.picking", "stock.move", "stock.valuation.layer", "product.product"],
         "fields": ["display_name", "name", "state", "date", "scheduled_date",
                    "product_id", "quantity", "available_quantity", "location_id",
-                   "warehouse_id", "picking_type_id", "origin", "company_id"],
+                   "warehouse_id", "picking_type_id", "origin", "value", "stock_move_id", "company_id"],
     },
 }
 
@@ -169,6 +175,7 @@ class AIOdoo20Workspace(models.Model):
         result = {
             "requesting_user": self.env.user.display_name,
             "current_company": self.env.company.display_name,
+            "accessible_companies": self.env.companies.mapped("display_name"),
             "security": "Records were read without sudo and are limited by user permissions, record rules and allowed companies.",
             "records": [],
             "limitations": [],
@@ -198,18 +205,30 @@ class AIOdoo20Workspace(models.Model):
                     result["limitations"].append("%s is not installed in this Odoo database." % model_name)
                     continue
                 try:
-                    model = self.env[model_name]
-                    available = model.fields_get()
-                    requested_fields = [name for name in route["fields"] if name in available]
-                    if not requested_fields:
+                    # Every model read is isolated. PostgreSQL aborts the current
+                    # transaction after a statement error; catching that exception
+                    # alone is not enough and breaks subsequent provider lookups.
+                    with self.env.cr.savepoint():
+                        model = self.env[model_name]
+                        available = model.fields_get()
+                        requested_fields = [name for name in route["fields"] if name in available]
+                        if not requested_fields:
+                            outcome = ("empty", None)
+                        else:
+                            domain = self._search_domain(model, terms, question)
+                            if domain is None:
+                                outcome = ("no_domain", None)
+                            else:
+                                order_field = next((name for name in ("write_date", "date", "invoice_date", "date_order", "id") if name in model._fields), "id")
+                                rows = model.search_read(domain=domain, fields=requested_fields, limit=11, order=order_field + " desc")
+                                outcome = ("rows", rows)
+                    status, rows = outcome
+                    if status == "empty":
                         result["limitations"].append("No approved fields are available for %s." % model_name)
                         continue
-                    domain = self._search_domain(model, terms, question)
-                    if domain is None:
+                    if status == "no_domain":
                         result["limitations"].append("No relevant date or searchable fields are available for %s." % model_name)
                         continue
-                    order_field = next((name for name in ("write_date", "date", "invoice_date", "date_order", "id") if name in model._fields), "id")
-                    rows = model.search_read(domain=domain, fields=requested_fields, limit=11, order=order_field + " desc")
                     truncated = len(rows) > 10
                     rows = rows[:10]
                     if rows:
@@ -226,6 +245,11 @@ class AIOdoo20Workspace(models.Model):
                 except (UserError, ValueError):
                     result["limitations"].append("Could not retrieve %s; its data was not assessed." % model_name)
                     _logger.warning("AI ERP retrieval skipped: user_id=%s model=%s", self.env.uid, model_name)
+                except Exception:
+                    # The savepoint has rolled back the failed SQL before control
+                    # reaches here, so later ORM/provider operations remain usable.
+                    result["limitations"].append("A database or retrieval error prevented reading %s." % model_name)
+                    _logger.exception("AI ERP retrieval failed safely: user_id=%s model=%s", self.env.uid, model_name)
 
         return result
 

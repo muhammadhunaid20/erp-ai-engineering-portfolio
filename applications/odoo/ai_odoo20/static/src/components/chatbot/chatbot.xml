@@ -50,11 +50,12 @@
 
                 <form class="o_ai_odoo20_chatbot_composer" t-on-submit.prevent="() => this.sendMessage()">
                     <textarea
-                        t-model.proxy="this.state.prompt"
                         rows="2"
                         maxlength="4000"
                         placeholder="Ask anything about your Odoo workspace…"
                         aria-label="Message the AI assistant"
+                        t-att-value="this.state.prompt"
+                        t-on-input="(ev) => this.onInput(ev)"
                         t-on-keydown="(ev) => this.onKeydown(ev)"/>
                     <button
                         type="submit"
