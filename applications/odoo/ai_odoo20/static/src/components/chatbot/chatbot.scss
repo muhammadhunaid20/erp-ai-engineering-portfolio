@@ -105,6 +105,50 @@
         font-size: 18px;
     }
 
+    .o_ai_odoo20_conversation_history {
+        max-height: 210px;
+        overflow-y: auto;
+        padding: 8px 10px;
+        border-bottom: 1px solid #ececf0;
+        background: #fff;
+    }
+
+    .o_ai_odoo20_conversation_empty {
+        margin: 8px;
+        color: #777;
+        font-size: 12px;
+    }
+
+    .o_ai_odoo20_conversation_item {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        gap: 3px;
+        padding: 9px 10px;
+        border: 0;
+        border-radius: 8px;
+        color: #292631;
+        background: transparent;
+        text-align: left;
+        cursor: pointer;
+
+        &:hover, &:focus-visible {
+            background: #f3f0f3;
+        }
+
+        small {
+            color: #777;
+            font-size: 10px;
+        }
+    }
+
+    .o_ai_odoo20_conversation_name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 12px;
+    }
+
     .o_ai_odoo20_chatbot_messages {
         display: flex;
         flex: 1 1 auto;
