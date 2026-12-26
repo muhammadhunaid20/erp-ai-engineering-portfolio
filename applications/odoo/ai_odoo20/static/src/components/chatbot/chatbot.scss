@@ -77,12 +77,32 @@
         font-size: 17px;
     }
 
+    .o_ai_odoo20_chatbot_actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .o_ai_odoo20_chatbot_action,
     .o_ai_odoo20_chatbot_close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 30px;
+        height: 30px;
         border: 0;
+        border-radius: 7px;
         color: #fff;
         background: transparent;
-        font-size: 18px;
         cursor: pointer;
+
+        &:hover, &:focus-visible {
+            background: rgba(255, 255, 255, 0.16);
+        }
+    }
+
+    .o_ai_odoo20_chatbot_close {
+        font-size: 18px;
     }
 
     .o_ai_odoo20_chatbot_messages {
