@@ -27,7 +27,7 @@ services:
       USER: odoo
       PASSWORD: odoo-runtime-test
     volumes:
-      - ../../applications/odoo/${ODOO_ADDON:-ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
+      - ${ODOO_ADDON_PATH:-../../applications/odoo/ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
     command:
       - odoo
       - --database=ai_odoo_runtime
