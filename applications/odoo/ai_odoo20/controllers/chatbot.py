@@ -1,5 +1,6 @@
 import json
 import logging
+import uuid
 
 from odoo import http
 from odoo.exceptions import UserError
@@ -20,7 +21,7 @@ class AIOdoo20ChatController(http.Controller):
         auth="user",
         methods=["POST"],
     )
-    def chat(self, prompt=None, screen_context=None):
+    def chat(self, prompt=None, screen_context=None, conversation_id=None):
         """Answer and persist a chat turn using only the authenticated user's ERP access."""
         if not isinstance(prompt, str):
             return {"error": "Please enter a text question."}
@@ -29,6 +30,15 @@ class AIOdoo20ChatController(http.Controller):
             return {"error": "Please enter a question."}
         if len(prompt) > 4000:
             return {"error": "Please keep each message under 4,000 characters."}
+
+        if conversation_id is None:
+            conversation_id = str(uuid.uuid4())
+        elif not isinstance(conversation_id, str) or len(conversation_id) > 36:
+            return {"error": "Invalid conversation identifier."}
+        try:
+            conversation_id = str(uuid.UUID(conversation_id))
+        except (ValueError, AttributeError):
+            return {"error": "Invalid conversation identifier."}
 
         workspace = request.env["ai.odoo20.workspace"]
         # Screen titles are optional, untrusted display metadata only. They never
@@ -93,11 +103,12 @@ class AIOdoo20ChatController(http.Controller):
         # ACL/domain restricts reads to its owner and allowed companies; no sudo.
         workspace.create({
             "name": prompt[:80] or "AI chat",
+            "conversation_id": conversation_id,
             "prompt": prompt,
             "response": answer,
             "state": "completed",
         })
-        return {"answer": answer}
+        return {"answer": answer, "conversation_id": conversation_id}
 
     @http.route(
         "/ai_odoo20/history",
@@ -105,24 +116,49 @@ class AIOdoo20ChatController(http.Controller):
         auth="user",
         methods=["POST"],
     )
-    def history(self, limit=20):
-        """Return recent chat turns visible to the authenticated Odoo user only."""
+    def history(self, limit=20, conversation_id=None):
+        """Return one conversation visible to the authenticated user only."""
         try:
             limit = int(limit)
         except (TypeError, ValueError):
             limit = 20
         limit = max(1, min(limit, 50))
 
-        # Search through the caller's normal ORM environment. Never sudo history.
-        rows = request.env["ai.odoo20.workspace"].search_read(
-            domain=[("state", "=", "completed"), ("prompt", "!=", False),
-                    ("response", "!=", False), ("company_id", "=", request.env.company.id)],
+        workspace = request.env["ai.odoo20.workspace"]
+        domain = [
+            ("state", "=", "completed"),
+            ("prompt", "!=", False),
+            ("response", "!=", False),
+            ("company_id", "=", request.env.company.id),
+        ]
+        if conversation_id:
+            if not isinstance(conversation_id, str) or len(conversation_id) > 36:
+                return {"error": "Invalid conversation identifier."}
+            try:
+                conversation_id = str(uuid.UUID(conversation_id))
+            except (ValueError, AttributeError):
+                return {"error": "Invalid conversation identifier."}
+        else:
+            # Resume the most recent conversation for this user/company.
+            latest = workspace.search_read(
+                domain,
+                fields=["conversation_id"],
+                limit=1,
+                order="id desc",
+            )
+            conversation_id = (
+                latest[0]["conversation_id"] if latest else str(uuid.uuid4())
+            )
+
+        rows = workspace.search_read(
+            domain + [("conversation_id", "=", conversation_id)],
             fields=["prompt", "response", "create_date"],
             limit=limit,
             order="id desc",
         )
         rows.reverse()
         return {
+            "conversation_id": conversation_id,
             "messages": [
                 {"role": role, "content": content, "created_at": row["create_date"]}
                 for row in rows
@@ -130,5 +166,28 @@ class AIOdoo20ChatController(http.Controller):
                     ("user", row["prompt"]),
                     ("assistant", row["response"]),
                 )
-            ]
+            ],
         }
+
+    @http.route(
+        "/ai_odoo20/history/clear",
+        type="jsonrpc",
+        auth="user",
+        methods=["POST"],
+    )
+    def clear_history(self, conversation_id=None):
+        """Delete one conversation through the caller's normal ORM permissions."""
+        if not isinstance(conversation_id, str) or len(conversation_id) > 36:
+            return {"deleted": 0}
+        try:
+            conversation_id = str(uuid.UUID(conversation_id))
+        except (ValueError, AttributeError):
+            return {"deleted": 0}
+
+        records = request.env["ai.odoo20.workspace"].search([
+            ("conversation_id", "=", conversation_id),
+            ("company_id", "=", request.env.company.id),
+        ])
+        deleted = len(records)
+        records.unlink()
+        return {"deleted": deleted}
