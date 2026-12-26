@@ -102,16 +102,16 @@ def diagnose_queue_jobs(env, limit=30, stuck_after_hours=1):
     }
 
 def diagnose_inventory_valuation(env, limit=30):
-    """Find potentially unlinked/unposted stock valuation moves for the active company."""
+    """Find Odoo 20 move-based valuation entries that may need accounting review."""
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 50:
         raise ValueError("Diagnostic sample limit must be between 1 and 50")
 
-    if "stock.valuation.layer" not in env:
+    if "stock.move" not in env:
         return {
             "status": "unavailable",
             "diagnostic": "inventory_valuation_linkage",
             "items": [],
-            "limitations": ["The optional Stock Accounting module is not installed."],
+            "limitations": ["The Inventory module is not installed."],
         }
     if not env.user.has_group("stock.group_stock_manager"):
         return {
@@ -128,98 +128,103 @@ def diagnose_inventory_valuation(env, limit=30):
             "limitations": ["Stock valuation diagnostics require accounting read access."],
         }
 
-    valuation_model = env["stock.valuation.layer"]
-    available_fields = valuation_model.fields_get()
-    required_fields = {"company_id", "account_move_id"}
-    if not required_fields.issubset(available_fields):
+    move_model = env["stock.move"]
+    available_fields = move_model.fields_get()
+    required_fields = {
+        "company_id", "state", "product_id", "account_move_id",
+        "value", "quantity",
+    }
+    if not required_fields.issubset(available_fields) or not hasattr(
+        move_model, "_should_create_account_move"
+    ):
         return {
             "status": "unavailable",
             "diagnostic": "inventory_valuation_linkage",
             "items": [],
-            "limitations": ["The installed stock valuation model does not expose the required linkage fields."],
+            "limitations": [
+                "The installed Odoo 20 Stock Accounting module does not expose move-based valuation linkage."
+            ],
         }
 
-    fields_to_read = [
-        name for name in ("product_id", "stock_move_id", "account_move_id", "create_date")
-        if name in available_fields
-    ]
     company_id = env.company.id
     try:
-        rows = valuation_model.search_read(
-            [("company_id", "=", company_id)],
-            fields=fields_to_read,
+        moves = move_model.search(
+            [
+                ("company_id", "=", company_id),
+                ("state", "=", "done"),
+                ("product_id.valuation", "=", "real_time"),
+            ],
             limit=limit + 1,
-            order="create_date asc, id asc",
+            order="date asc, id asc",
         )
     except Exception:
         return {
             "status": "restricted",
             "diagnostic": "inventory_valuation_linkage",
             "items": [],
-            "limitations": ["The current user could not read stock valuation layers; no diagnostic data was returned."],
+            "limitations": [
+                "The current user could not read company-scoped stock moves; no diagnostic data was returned."
+            ],
         }
 
-    truncated = len(rows) > limit
-    rows = rows[:limit]
-    unlinked = []
-    linked_move_ids = []
-    for row in rows:
-        relation = row.get("account_move_id")
-        if relation:
-            linked_move_ids.append(relation[0])
-        else:
-            unlinked.append({
-                "valuation_layer_id": row["id"],
-                "product": (row.get("product_id", [False, ""])[1] or "")[:120] if row.get("product_id") else None,
-                "stock_move": (row.get("stock_move_id", [False, ""])[1] or "")[:120] if row.get("stock_move_id") else None,
-                "created_at": row.get("create_date"),
-            })
-
-    not_posted = []
+    truncated = len(moves) > limit
+    moves = moves[:limit]
+    missing_entries = []
+    unposted_entries = []
     limitations = [
-        "These are review candidates from the active company, not proof of an accounting discrepancy.",
-        "Unlinked valuation layers can be expected under manual valuation; verify product-category valuation settings.",
-        "No balances or financial totals were calculated and no records were changed.",
+        "Only completed stock moves with real-time product valuation, visible to the current user in the active company, were inspected.",
+        "A missing journal entry is flagged only when Odoo's own valuation-accounting eligibility check says one should exist.",
+        "No monetary amounts or totals were calculated, no accounting reconciliation was inferred, and no records were changed.",
     ]
-    if linked_move_ids and "account.move" in env:
-        try:
-            moves = env["account.move"].search_read(
-                [
-                    ("id", "in", list(set(linked_move_ids))),
-                    ("company_id", "=", company_id),
-                    ("state", "!=", "posted"),
-                ],
-                fields=["name", "state", "date"],
-                limit=limit,
-                order="id asc",
-            )
-            not_posted = [
-                {"account_move_id": move["id"], "name": (move.get("name") or "")[:120], "state": move.get("state")}
-                for move in moves
-            ]
-            if len(moves) < len(set(linked_move_ids)):
-                limitations.append(
-                    "Some linked journal entries were not visible under the current user's record rules and were not assessed."
-                )
-        except Exception:
-            limitations.append("Some linked journal entries could not be checked with the current user's accounting permissions.")
-    elif linked_move_ids:
-        limitations.append("The Accounting move model is unavailable; linked entry states were not checked.")
+
+    try:
+        for move in moves:
+            reference = (move.reference or move.name or "")[:120]
+            product_name = (move.product_id.display_name or "")[:120]
+            if move.account_move_id:
+                if move.account_move_id.state != "posted":
+                    unposted_entries.append({
+                        "stock_move_id": move.id,
+                        "reference": reference,
+                        "product": product_name,
+                        "account_move_id": move.account_move_id.id,
+                        "account_move_name": (move.account_move_id.display_name or "")[:120],
+                        "account_move_state": move.account_move_id.state,
+                        "reason": "linked_journal_entry_not_posted",
+                    })
+            elif move._should_create_account_move():
+                missing_entries.append({
+                    "stock_move_id": move.id,
+                    "reference": reference,
+                    "product": product_name,
+                    "date": str(move.date) if move.date else None,
+                    "reason": "expected_journal_entry_missing",
+                })
+    except Exception:
+        return {
+            "status": "restricted",
+            "diagnostic": "inventory_valuation_linkage",
+            "items": [],
+            "limitations": [
+                "The current user could not inspect stock-move valuation links or related journal-entry states."
+            ],
+        }
 
     if truncated:
         limitations.append(
-            "The valuation-layer sample is truncated at %s records; counts describe only this sample and cannot support a complete reconciliation."
+            "The stock-move sample is truncated at %s records; this is not a complete valuation or accounting reconciliation."
             % limit
         )
 
+    items = missing_entries + unposted_entries
     return {
-        "status": "review" if unlinked or not_posted else "clear_in_sample",
+        "status": "review" if items else "clear_in_sample",
         "diagnostic": "inventory_valuation_linkage",
         "company_id": company_id,
-        "sampled_layers": len(rows),
+        "sampled_moves": len(moves),
         "sample_truncated": truncated,
-        "potential_unlinked_layers": unlinked,
-        "linked_moves_not_posted": not_posted,
-        "items": unlinked + not_posted,
+        "potential_missing_journal_entries": missing_entries,
+        "linked_moves_not_posted": unposted_entries,
+        "items": items,
         "limitations": limitations,
     }
