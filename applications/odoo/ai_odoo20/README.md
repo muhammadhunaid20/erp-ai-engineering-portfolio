@@ -71,7 +71,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 
 ## Verification
 
-The repository CI installs this addon into disposable Odoo 20 and Odoo 19 databases. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing.
+The Milestone 1 CI installs this addon into a disposable Odoo 20 database only. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing.
 
 ## Status
 
