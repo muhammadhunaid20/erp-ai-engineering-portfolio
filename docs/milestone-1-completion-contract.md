@@ -1,29 +1,33 @@
-# Milestone 1 — Completion Contract
+# Milestone 1 — Odoo 20 Completion Contract
 
-This document is the release gate for the first integrated AI ERP application milestone. It is deliberately stricter than a feature checklist: a capability is complete only when its implementation, automated tests, runtime evidence, security evidence, and operator documentation are present.
+This document is the release gate for Milestone 1. A capability is complete only when its implementation, automated tests, runtime evidence, security evidence, and operator documentation are present.
 
 ## Scope and release boundary
 
-The initial delivery target is the Odoo 20 adapter backed by the shared AI services. The existing ERPNext 15/16 and Odoo 19 adapters remain regression-tested; this milestone must not silently claim feature parity across all four adapters unless their equivalent tests exist.
+**The only ERP application in scope is AI Odoo 20.** All Milestone 1 implementation, integration, runtime verification, security testing, evaluation, documentation, and acceptance work must target Odoo 20.
+
+**Explicitly out of scope:** AI Odoo 19, AI ERPNext 15, and AI ERPNext 16. No implementation, integration, compatibility work, regression testing, runtime verification, or feature-parity claim for these adapters is part of Milestone 1. Their existence in the repository or in unrelated repository-wide CI checks does not make them Milestone 1 deliverables.
+
+Milestone 1 uses the existing shared AI services where required by AI Odoo 20. Do not introduce duplicate PostgreSQL/pgvector, Ollama, or deployment stacks.
 
 ## Non-negotiable acceptance gates
 
 ### A. Installation and operations
-- [ ] Install the Odoo 20 addon into a clean disposable database.
+- [ ] Install the AI Odoo 20 addon into a clean disposable Odoo 20 database.
 - [ ] Upgrade from the immediately previous supported addon version without data loss.
 - [ ] Uninstall/reinstall behavior and documented rollback are verified.
 - [ ] Provider setup is administrator-only; secrets never appear in logs, RPC responses, or audit payloads.
-- [ ] Ollama and supported cloud providers have positive, negative, timeout, malformed-response, and unavailable-endpoint tests.
+- [ ] Ollama and each supported cloud provider have positive, negative, timeout, malformed-response, and unavailable-endpoint tests.
 - [ ] Deployment uses the existing shared PostgreSQL/pgvector and Ollama services; no duplicate stack is introduced.
 
 ### B. User experience and conversation lifecycle
-- [ ] Floating assistant is available throughout the Odoo backend and does not break standard navigation.
+- [ ] Floating assistant is available throughout the Odoo 20 backend and does not break standard navigation.
 - [ ] Open/close, loading, error, empty-response, keyboard, narrow-screen, and accessibility states are tested.
 - [ ] Conversations persist per user and company, are isolated by ACLs/record rules, and have explicit retention/deletion behavior.
 - [ ] Screen context is treated as untrusted metadata and never expands data permissions.
 
 ### C. Authorization and data boundaries
-- [ ] Every ERP read uses the authenticated Odoo user environment and standard ORM access checks.
+- [ ] Every ERP read uses the authenticated Odoo 20 user environment and standard ORM access checks.
 - [ ] Model access, field access, record rules, allowed companies, and multi-company switching are tested.
 - [ ] Unauthorized requests disclose no record values, identifiers, counts, or existence hints.
 - [ ] Tests cover at least two users, two security roles, and two companies.
@@ -44,25 +48,26 @@ The initial delivery target is the Odoo 20 adapter backed by the shared AI servi
 - [ ] Embedding model, dimensions, endpoint, chunking, metadata, and migration compatibility are validated.
 - [ ] Retrieval returns source identifiers and relevance metadata and enforces project/company isolation.
 - [ ] MCP knowledge tools have input bounds, project scoping, ingestion policy, and audit tests.
-- [ ] ERP diagnostics use permission-checked live ERP queries and label incomplete samples; no financial reconciliation is inferred from truncated samples.
+- [ ] ERP diagnostics use permission-checked live Odoo 20 queries and label incomplete samples; no financial reconciliation is inferred from truncated samples.
 - [ ] Evaluation runner executes the JSONL cases rather than merely storing them.
 - [ ] Evaluation suite includes authorization, cross-company/project isolation, prompt injection, tool safety, RAG attribution, refusal correctness, and unsupported-claim cases.
 - [ ] Release thresholds are zero tolerance for unauthorized disclosure and cross-tenant leakage; other quality thresholds are explicit and reproducible.
 
 ### F. Verification and release evidence
-- [ ] Python unit/contract tests pass on supported Python versions.
-- [ ] Odoo 19 and 20 disposable runtime installation tests pass.
+- [ ] Python unit/contract tests relevant to the Odoo 20 AI application and its shared services pass on supported Python versions.
+- [ ] Odoo 20 disposable runtime installation and integration tests pass.
 - [ ] Odoo 20 integration tests cover the critical security and conversation flows.
-- [ ] Shared-service Compose validation and MCP image smoke tests pass.
+- [ ] Shared-service Compose validation and MCP image smoke tests pass where those services are used by AI Odoo 20.
 - [ ] A release evidence report records commit SHA, commands, test counts, CI run URL, known limitations, and failed/skipped tests.
 - [ ] No requirement is marked complete solely because code exists or a CI job is green.
+- [ ] No Odoo 19, ERPNext 15, or ERPNext 16 work or verification is required or included in the Milestone 1 acceptance decision.
 
-## Current verified baseline
+## Previously verified baseline
 
-At the start of this work, commit `7a06e4a515c113478f3972ad2e5b71257b14bf2d` on `develop` had a successful GitHub Actions run with seven successful jobs: Python 3.10/3.11/3.12 repository validation, ERPNext package validation, Odoo 19 and 20 disposable runtime validation, and deployment/MCP image validation.
+Commit `7a06e4a515c113478f3972ad2e5b71257b14bf2d` on `develop` had a successful repository CI run. That historical run included checks for multiple adapters, but those checks are not Milestone 1 deliverables and do not expand the scope beyond AI Odoo 20.
 
-That baseline does **not** prove the full milestone. In particular, the existing evaluation JSONL is a dataset, not an executed evaluation runner; MCP ERP record access is intentionally disabled; and the current chatbot stores messages only in client memory. These are explicit implementation/evidence gaps, not completed features.
+That baseline does **not** prove the full milestone. In particular, live model evaluation, full MCP ERP-record access (intentionally disabled pending delegated authorization), complete installation/upgrade/rollback evidence, and other unchecked acceptance items remain open until verified.
 
 ## Working rule
 
-Update this contract only when corresponding implementation and evidence are available. Keep unresolved items unchecked. Do not merge this branch into `main` or declare Milestone 1 complete until all mandatory gates are satisfied or an explicitly documented scope decision is approved.
+Update this contract only when corresponding Odoo 20 implementation and evidence are available. Keep unresolved items unchecked. Do not merge the feature branch into `main` or `develop`, or declare Milestone 1 complete, until all mandatory Odoo 20 gates are satisfied or an explicitly documented scope decision is approved.
