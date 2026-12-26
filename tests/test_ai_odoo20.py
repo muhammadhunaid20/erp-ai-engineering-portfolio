@@ -170,6 +170,19 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('"chunk_index": row[2]', rag)
         self.assertIn('Knowledge embedding dimensions are invalid.', rag)
 
+    def test_inventory_diagnostics_are_permission_gated_bounded_and_read_only(self):
+        diagnostics = (ADDON / "models/diagnostics.py").read_text()
+        workspace = (ADDON / "models/ai_odoo20_workspace.py").read_text()
+        self.assertIn('stock.group_stock_manager', diagnostics)
+        self.assertIn('account.group_account_user', diagnostics)
+        self.assertIn('limit=limit + 1', diagnostics)
+        self.assertIn('("company_id", "=", company_id)', diagnostics)
+        self.assertIn('potential_unlinked_layers', diagnostics)
+        self.assertIn('linked_moves_not_posted', diagnostics)
+        self.assertIn('No balances or financial totals were calculated', diagnostics)
+        self.assertIn('diagnose_inventory_valuation(self.env)', workspace)
+        self.assertIn('Never post, alter, or', workspace)
+
     def test_system_prompt_separates_live_erp_facts_from_rag_and_requires_citations(self):
         model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
         self.assertIn("retrieved knowledge", model)
