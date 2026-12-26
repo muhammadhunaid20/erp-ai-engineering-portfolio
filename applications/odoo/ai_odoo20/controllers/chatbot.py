@@ -62,10 +62,12 @@ class AIOdoo20ChatController(http.Controller):
 
         # Knowledge retrieval is separate from ERP records. ERP data continues
         # to be fetched only through the authenticated user's Odoo ORM access.
+        knowledge_unavailable = False
         try:
             knowledge_context = search_knowledge(request.env, prompt)
         except KnowledgeRAGError as exc:
             _logger.warning("Knowledge retrieval unavailable: %s", exc)
+            knowledge_unavailable = True
             knowledge_context = []
             erp_context.setdefault("limitations", []).append(
                 "Knowledge retrieval is temporarily unavailable."
@@ -129,7 +131,7 @@ class AIOdoo20ChatController(http.Controller):
         })
         self._audit_event(
             "chat", "allowed",
-            "completed_with_rag_unavailable" if not knowledge_context else "completed",
+            "completed_with_rag_unavailable" if knowledge_unavailable else ("completed_with_limitations" if erp_context.get("limitations") else "completed"),
             request_id, conversation_id,
         )
         return {
@@ -223,8 +225,8 @@ class AIOdoo20ChatController(http.Controller):
         deleted = len(records)
         records.unlink()
         self._audit_event(
-            "conversation_delete", "allowed",
-            "conversation_deleted" if deleted else "delete_requested",
+            "conversation_delete", "allowed" if deleted else "denied",
+            "conversation_deleted" if deleted else "not_found_or_not_authorized",
             str(uuid.uuid4()), conversation_id,
         )
         return {"deleted": deleted}
