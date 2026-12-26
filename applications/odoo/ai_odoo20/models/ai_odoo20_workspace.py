@@ -20,7 +20,12 @@ records, figures, totals, or discrepancies. The supplied context is a limited
 sample, so do not present a sample as a complete dataset. State when the data is
 missing, truncated, unavailable, or insufficient. Financial totals and
 reconciliations must not be calculated from a limited sample; report only values
-explicitly present in the records and explain the limitation.
+explicitly present in the records and explain the limitation. A Trial Balance versus
+Stock Balance comparison requires complete, same-company, same-date report totals
+from their respective Odoo report engines. Never infer either report total from a
+sample of journal entries, stock moves, quants, or valuation layers. If those report
+totals are not supplied, state clearly that report-level reconciliation is not yet
+available rather than giving a generic explanation or claiming to have checked reports.
 """
 
 MODEL_ROUTES = {
@@ -35,12 +40,13 @@ MODEL_ROUTES = {
     },
     "finance": {
         "keywords": ["finance", "account", "accounting", "invoice", "payment",
-                     "journal", "receivable", "payable", "reconciliation", "tax", "ledger"],
+                     "journal", "receivable", "payable", "reconciliation", "tax", "ledger",
+                     "trial balance", "general ledger", "balance sheet"],
         "group": "account.group_account_user",
-        "models": ["account.move", "account.payment", "account.journal", "account.account"],
+        "models": ["account.move", "account.move.line", "account.payment", "account.journal", "account.account"],
         "fields": ["display_name", "name", "ref", "date", "invoice_date", "state",
                    "payment_state", "move_type", "amount_total", "amount_untaxed",
-                   "amount", "partner_id", "company_id"],
+                   "amount", "debit", "credit", "balance", "account_id", "partner_id", "company_id"],
     },
     "sales": {
         "keywords": ["sales", "sale", "quotation", "order", "customer", "crm",
@@ -61,10 +67,10 @@ MODEL_ROUTES = {
         "keywords": ["inventory", "stock", "warehouse", "product", "quantity",
                      "picking", "delivery", "receipt", "reordering", "wms"],
         "group": "stock.group_stock_user",
-        "models": ["stock.quant", "stock.picking", "stock.move", "product.product"],
+        "models": ["stock.quant", "stock.picking", "stock.move", "stock.valuation.layer", "product.product"],
         "fields": ["display_name", "name", "state", "date", "scheduled_date",
                    "product_id", "quantity", "available_quantity", "location_id",
-                   "warehouse_id", "picking_type_id", "origin", "company_id"],
+                   "warehouse_id", "picking_type_id", "origin", "value", "stock_move_id", "company_id"],
     },
 }
 
