@@ -33,3 +33,14 @@ def test_required_environment_variable_fails_closed(monkeypatch):
     monkeypatch.delenv("ODOO20_BROWSER_PASSWORD", raising=False)
     with pytest.raises(RuntimeError, match="ODOO20_BROWSER_PASSWORD"):
         browser_smoke.required("ODOO20_BROWSER_PASSWORD")
+
+
+def test_chatbot_declares_and_uses_focus_targets():
+    root = Path(__file__).parents[1] / "applications" / "odoo" / "ai_odoo20"
+    template = (root / "static/src/components/chatbot/chatbot.xml").read_text()
+    component = (root / "static/src/components/chatbot/chatbot.js").read_text()
+    assert 't-ref="launcher"' in template
+    assert 't-ref="composer"' in template
+    assert "useEffect" in component
+    assert "this.composerRef.el" in component
+    assert "this.launcherRef.el" in component
