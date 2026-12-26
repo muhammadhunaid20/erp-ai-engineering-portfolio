@@ -9,7 +9,7 @@
 - Milestone 1 addon version: `20.0.1.8.0`.
 - Latest reviewed feature revision: `342ce78ad937be1764c29a98bef078b868b5f6ef`.
 - Earlier detailed lifecycle/RLS evidence revision: `a44037c11b8829de92af176ca623c0f290a0eca9`.
-- Latest verification run: [GitHub Actions run #655](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51937860148), successful on `342ce78ad937be1764c29a98bef078b868b5f6ef`. Earlier runs [#619](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51936996605), [#618](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51915622885), and [#617](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51915627089) also passed.
+- Latest verification run: [GitHub Actions run #51968031163](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51968031163), successful on `2af516ba6c06cccceea26a964c1342efbb04cef0` (PR #18 head). All 5 jobs passed, including Odoo 20 runtime/lifecycle/RLS and Python 3.10/3.11/3.12 validation. Earlier runs [#655](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51937860148), [#619](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51936996605), [#618](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51915622885), and [#617](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51915627089) also passed.
 - Earlier detailed lifecycle/RLS evidence run: [GitHub Actions run #605](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51885256569).
 - Pull request: [#18 — Milestone 1: Odoo 20 chat history and security](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18).
 
@@ -21,7 +21,7 @@
 | Python 3.11 Milestone 1 validation | 74 passed |
 | Python 3.12 Milestone 1 validation | 74 passed |
 | Milestone 1 runtime-harness scope guard | Passed: rejects Odoo 19 and mismatched addon selections before Docker execution |
-| Odoo 20 framework tests | 14 post-install tests; 16 module tests reported; 0 failed, 0 errors |
+| Odoo 20 framework tests on the latest PR #18 revision | 20 tests; 0 failed, 0 errors |
 | Odoo 20 previous-version upgrade | Passed: baseline addon installed, upgraded to 20.0.1.8.0, existing workspace data retained |
 | Legacy conversation migration | Passed: pre-existing workspace row received a conversation identifier |
 | Odoo addon uninstall/reinstall | Passed |
@@ -63,8 +63,12 @@ These items must not be represented as completed solely because the code and CI 
 5. **MCP ERP-record access:** intentionally disabled until a verified caller identity and delegated Odoo ACL/record-rule/company context are implemented and tested.
 6. **Odoo Enterprise edition:** the automated runtime evidence is for the official Odoo 20 image used by CI; Enterprise-specific behavior has not been separately verified.
 
+## Latest CI run — 2026-12-26
+
+The PR #18 head `2af516ba6c06cccceea26a964c1342efbb04cef0` completed GitHub Actions run [#51968031163](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51968031163) successfully. All five jobs passed: 74 tests on each of Python 3.10, 3.11, and 3.12; Odoo 20 runtime validation; and deployment validation. The Odoo 20 runtime log reports `0 failed, 0 error(s) of 20 tests`, then verifies upgrade data preservation, addon uninstall/reinstall, restore into a separate rollback database, and project/company RLS using the separate non-owner MCP role. The job ends with an explicit PASS for Odoo RAG retrieval, framework tests, and PostgreSQL RLS.
+
 ## Release status
 
-Run #655 passed on `342ce78ad937be1764c29a98bef078b868b5f6ef`: all five jobs succeeded, including 74 Python tests on Python 3.10, 3.11, and 3.12, the explicit Odoo 20-only runtime harness guard, Odoo 20 runtime installation/framework tests, shared Compose validation, and MCP image smoke tests. Earlier runs #617, #618, and #619 also passed on preceding revisions. The earlier run (#605) remains the detailed recorded evidence for the upgrade/uninstall/rollback and RLS test counts. Neither latest run executed the live model evaluation dataset or a browser-driven UI test; those remain open. The remaining acceptance evidence is listed explicitly rather than being treated as complete.
+Automated CI on the current PR #18 head is green. This is not the same as complete milestone acceptance: neither live model evaluation against the configured provider nor the Playwright browser harness against the user's running Odoo instance has been executed. The user's recent authenticated chatbot smoke run was performed on PR #19's branch, not PR #18's head, so it is not attributed to this revision. The remaining acceptance evidence is listed explicitly rather than being treated as complete.
 
 PR #18 remains a draft and has not been merged into `develop` or `main`. No Odoo 19 or ERPNext adapter implementation or validation is included in this milestone.
