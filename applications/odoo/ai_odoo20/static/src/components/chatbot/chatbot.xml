@@ -66,7 +66,10 @@
                 </header>
 
                 <div t-if="this.state.showHistory" id="o_ai_odoo20_conversation_history" class="o_ai_odoo20_conversation_history" role="region" aria-label="Recent conversations">
-                    <p t-if="!this.state.conversations.length" class="o_ai_odoo20_conversation_empty">
+                    <p t-if="this.state.conversationsError" class="o_ai_odoo20_conversation_empty" role="status">
+                        Recent conversations could not be loaded. Please try again.
+                    </p>
+                    <p t-elif="!this.state.conversations.length" class="o_ai_odoo20_conversation_empty">
                         No saved conversations yet.
                     </p>
                     <p t-if="this.state.conversationsTruncated" class="o_ai_odoo20_conversation_empty">
@@ -90,6 +93,9 @@
 
                 <div class="o_ai_odoo20_chatbot_messages" role="log" aria-live="polite">
                     <p t-if="this.state.loadingHistory" role="status">Loading recent conversation…</p>
+                    <p t-if="this.state.historyUnavailable" role="status" class="o_ai_odoo20_conversation_empty">
+                        Previous messages could not be loaded; you can still start a new conversation.
+                    </p>
                     <p t-if="this.state.historyTruncated" role="status" class="o_ai_odoo20_conversation_empty">
                         Showing the latest 20 turns; earlier messages are not loaded.
                     </p>
