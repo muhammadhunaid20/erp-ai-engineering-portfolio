@@ -74,7 +74,9 @@ if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
   printf 'Applying the shared knowledge schema as the database administrator...\n'
   compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/ai-knowledge-migration.sql
   compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
-    "GRANT SELECT ON ai_knowledge_chunks TO odoo; \
+    "GRANT CONNECT ON DATABASE ai_odoo_runtime TO ai_rag_mcp; \
+     GRANT USAGE ON SCHEMA public TO ai_rag_mcp; \
+     GRANT SELECT ON ai_knowledge_chunks TO odoo; \
      GRANT SELECT, INSERT, DELETE ON ai_knowledge_chunks TO ai_rag_mcp; \
      GRANT USAGE, SELECT ON SEQUENCE ai_knowledge_chunks_id_seq TO ai_rag_mcp; \
      GRANT SELECT, INSERT ON ai_tool_audit TO ai_rag_mcp; \
