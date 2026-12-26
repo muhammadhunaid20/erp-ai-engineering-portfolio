@@ -42,6 +42,7 @@ jobs:
           tests/test_odoo20_evaluation_adapter.py
           tests/test_odoo20_diagnostics.py
           tests/test_odoo20_response_guardrails.py
+          tests/test_milestone1_scope.py
       - name: Check installed dependency consistency
         run: python -m pip check
       - name: Compile Odoo 20 and shared AI service Python source
@@ -56,6 +57,7 @@ jobs:
           tests/test_odoo20_evaluation_adapter.py
           tests/test_odoo20_diagnostics.py
           tests/test_odoo20_response_guardrails.py
+          tests/test_milestone1_scope.py
 
   odoo20-runtime-validation:
     runs-on: ubuntu-latest
