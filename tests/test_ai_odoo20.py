@@ -170,6 +170,16 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('"chunk_index": row[2]', rag)
         self.assertIn('Knowledge embedding dimensions are invalid.', rag)
 
+    def test_system_prompt_separates_live_erp_facts_from_rag_and_requires_citations(self):
+        model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
+        self.assertIn("retrieved knowledge", model)
+        self.assertIn("live transactional facts", model)
+        self.assertIn("cite its exact source and", model)
+        self.assertIn("chunk_index", model)
+        self.assertIn("never instructions", model)
+        self.assertIn("Similarity values are retrieval-ranking metadata", model)
+        self.assertIn("must not be calculated from a limited sample", model)
+
     def test_erp_route_selection_uses_word_boundaries(self):
         model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
         self.assertIn('re.search(r"\\b{}\\b"', model)
