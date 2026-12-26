@@ -40,6 +40,29 @@ class TestAIWorkspaceAccess(TransactionCase):
         with self.assertRaises(AccessError):
             workspace.with_user(self.user_b).read(["name"])
 
+    def test_persisted_chat_turns_are_private_to_the_owner(self):
+        turn = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
+            "name": "Private chat turn",
+            "prompt": "Show my private records",
+            "response": "Only the owner can read this response.",
+            "state": "completed",
+        })
+        owner_rows = self.env["ai.odoo20.workspace"].with_user(self.user_a).search_read(
+            [("id", "=", turn.id)], ["prompt", "response"]
+        )
+        other_user_rows = self.env["ai.odoo20.workspace"].with_user(self.user_b).search_read(
+            [("id", "=", turn.id)], ["prompt", "response"]
+        )
+        self.assertEqual(len(owner_rows), 1)
+        self.assertEqual(owner_rows[0]["response"], "Only the owner can read this response.")
+        self.assertFalse(other_user_rows)
+
+    def test_erp_context_fails_closed_without_domain_role(self):
+        workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
+        context = workspace._get_authorized_erp_context("show employee attendance")
+        self.assertFalse(context["records"])
+        self.assertTrue(context["limitations"])
+
     def test_unconfigured_provider_is_not_silently_ollama(self):
         # Fresh CI database has no provider parameters. Verify the safe default.
         workspace = self.env["ai.odoo20.workspace"]
