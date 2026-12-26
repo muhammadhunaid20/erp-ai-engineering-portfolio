@@ -46,7 +46,7 @@ class ChunkingTests(unittest.TestCase):
             rag.search_knowledge(conn, project_key="project-a", company_id=7, query="policy")
         sql = conn.last.query
         self.assertIn("project_key=%s", sql)
-        self.assertIn("company_id IS NULL OR company_id IS NOT DISTINCT FROM %s", sql)
+        self.assertIn("(company_id IS NULL AND shared_approved IS TRUE) OR company_id IS NOT DISTINCT FROM %s", sql)
         self.assertEqual(conn.last.params[1:3], ("project-a", 7))
 
 
