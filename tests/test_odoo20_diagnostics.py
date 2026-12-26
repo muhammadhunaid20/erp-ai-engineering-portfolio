@@ -66,6 +66,9 @@ class FakeModel:
         self.calls.append({"domain": domain, "limit": limit, "order": order})
         return self.rows[:limit]
 
+    def _should_create_account_move(self):
+        return True
+
 
 class FakeQueueModel:
     def __init__(self, fields=None, rows=None):
