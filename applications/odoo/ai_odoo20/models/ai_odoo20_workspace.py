@@ -238,18 +238,30 @@ class AIOdoo20Workspace(models.Model):
                     result["limitations"].append("%s is not installed in this Odoo database." % model_name)
                     continue
                 try:
-                    model = self.env[model_name]
-                    available = model.fields_get()
-                    requested_fields = [name for name in route["fields"] if name in available]
-                    if not requested_fields:
+                    # Isolate each optional model read. A failed SQL statement
+                    # otherwise leaves PostgreSQL's transaction aborted even
+                    # when the Python exception is caught.
+                    with self.env.cr.savepoint():
+                        model = self.env[model_name]
+                        available = model.fields_get()
+                        requested_fields = [name for name in route["fields"] if name in available]
+                        if not requested_fields:
+                            outcome = ("empty", None)
+                        else:
+                            domain = self._search_domain(model, terms, question)
+                            if domain is None:
+                                outcome = ("no_domain", None)
+                            else:
+                                order_field = next((name for name in ("write_date", "date", "invoice_date", "date_order", "id") if name in model._fields), "id")
+                                rows = model.search_read(domain=domain, fields=requested_fields, limit=11, order=order_field + " desc")
+                                outcome = ("rows", rows)
+                    status, rows = outcome
+                    if status == "empty":
                         result["limitations"].append("No approved fields are available for %s." % model_name)
                         continue
-                    domain = self._search_domain(model, terms, question)
-                    if domain is None:
+                    if status == "no_domain":
                         result["limitations"].append("No relevant date or searchable fields are available for %s." % model_name)
                         continue
-                    order_field = next((name for name in ("write_date", "date", "invoice_date", "date_order", "id") if name in model._fields), "id")
-                    rows = model.search_read(domain=domain, fields=requested_fields, limit=11, order=order_field + " desc")
                     truncated = len(rows) > 10
                     rows = rows[:10]
                     if rows:
@@ -266,6 +278,9 @@ class AIOdoo20Workspace(models.Model):
                 except (UserError, ValueError):
                     result["limitations"].append("Could not retrieve %s; its data was not assessed." % model_name)
                     _logger.warning("AI ERP retrieval skipped: user_id=%s model=%s", self.env.uid, model_name)
+                except Exception:
+                    result["limitations"].append("A database or retrieval error prevented reading %s." % model_name)
+                    _logger.exception("AI ERP retrieval failed safely: user_id=%s model=%s", self.env.uid, model_name)
 
         diagnostic_terms = (
             "reconcile", "reconciliation", "discrepancy", "stuck", "valuation", "reposting",
