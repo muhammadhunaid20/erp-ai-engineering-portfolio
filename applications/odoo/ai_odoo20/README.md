@@ -65,6 +65,8 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Chat retrieval uses the authenticated user's Odoo ORM environment without elevating business-record access with `sudo`.
 - Chatbot augments authorized ERP context with relevant pgvector knowledge chunks using Ollama embeddings.
 - Missing or unavailable RAG retrieval service degrades gracefully after the database schema has been provisioned.
+- Privacy-preserving chat audit events record request ID, user, company, event type, status, and duration; prompts, answers, record identifiers, and business payloads are not stored.
+- The browser contributes only a short page-title label as untrusted context. Active search filters, record IDs, and report date filters are not automatically captured or treated as verified context.
 - Community Payroll is explicitly out of scope; payroll/salary questions are rejected before any LLM or ERP-record retrieval.
 
 ## Security notes and known limitations
@@ -74,7 +76,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Do not expose an unauthenticated Ollama endpoint to the public internet.
 - Production database roles, RLS policies, and cross-company isolation require independent hardening and adversarial tests.
 - Validate model/field allowlists, record rules, and multi-company behavior with representative non-admin users.
-- Chat messages are held in browser state and are not persisted as conversation history; responses are non-streaming.
+- Chat prompts and responses are held in browser state and are not persisted as conversation history; only minimal audit metadata is persisted for system administrators. Responses are non-streaming.
 - End-to-end runtime behavior and security isolation require live verification.
 - Trial Balance versus Stock Balance/Inventory Valuation report-engine reconciliation is not implemented. The assistant must state this limitation and must not estimate totals or discrepancies from bounded ORM samples.
 - Production readiness and Enterprise compatibility are not certified.
