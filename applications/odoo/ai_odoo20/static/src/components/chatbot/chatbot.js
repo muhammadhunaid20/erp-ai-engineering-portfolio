@@ -1,4 +1,4 @@
-import { Component, proxy, useEffect, useRef } from "@odoo/owl";
+import { Component, onPatched, proxy } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 
@@ -8,9 +8,16 @@ export class AIOdoo20Chatbot extends Component {
     static template = "ai_odoo20.Chatbot";
 
     setup() {
-        this.launcherRef = useRef("launcher");
-        this.composerRef = useRef("composer");
-        this._assistantWasOpened = false;
+        this._assistantWasOpen = false;
+        onPatched(() => {
+            const isOpen = this.state.isOpen;
+            if (isOpen && !this._assistantWasOpen) {
+                this.el.querySelector(".o_ai_odoo20_chatbot_composer textarea")?.focus();
+            } else if (!isOpen && this._assistantWasOpen) {
+                this.el.querySelector(".o_ai_odoo20_chatbot_launcher")?.focus();
+            }
+            this._assistantWasOpen = isOpen;
+        });
         this.state = proxy({
             isOpen: false,
             prompt: "",
@@ -29,17 +36,6 @@ export class AIOdoo20Chatbot extends Component {
                 content: "Hello! I'm your Odoo AI assistant. Ask me about the ERP data you are authorized to access.",
             }],
         });
-        useEffect(
-            () => {
-                if (this.state.isOpen) {
-                    this._assistantWasOpened = true;
-                    this.composerRef.el?.focus();
-                } else if (this._assistantWasOpened) {
-                    this.launcherRef.el?.focus();
-                }
-            },
-            () => [this.state.isOpen]
-        );
         this.loadHistory();
     }
 
