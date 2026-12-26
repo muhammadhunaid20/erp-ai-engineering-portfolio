@@ -1,8 +1,12 @@
+import json
 import uuid
+from unittest.mock import patch
 
 from odoo import Command
 from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
+
+from ..models.knowledge_rag import search_knowledge
 
 
 @tagged("post_install", "-at_install")
@@ -183,3 +187,28 @@ class TestAIWorkspaceAccess(TransactionCase):
             admin_event.write({"reason_code": "tampered"})
         with self.assertRaises(AccessError):
             admin_event.unlink()
+
+    def test_rag_retrieval_runs_as_read_only_odoo_database_role(self):
+        class EmbeddingResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def read(self):
+                vector = [1.0] + [0.0] * 767
+                return json.dumps({"embeddings": [vector]}).encode("utf-8")
+
+        user_env = self.env(user=self.user_a)
+        with patch(
+            "odoo.addons.ai_odoo20.models.knowledge_rag.urlopen",
+            return_value=EmbeddingResponse(),
+        ):
+            chunks = search_knowledge(user_env, "inventory policy")
+
+        self.assertTrue(chunks)
+        self.assertEqual(chunks[0]["source"], "milestone-1-approved-policy.md")
+        self.assertEqual(chunks[0]["chunk_index"], 0)
+        self.assertEqual(chunks[0]["content"], "Milestone 1 approved shared policy.")
+        self.assertAlmostEqual(chunks[0]["similarity"], 1.0, places=4)
