@@ -14,6 +14,8 @@ export class AIOdoo20Chatbot extends Component {
             sending: false,
             loadingHistory: true,
             historyTruncated: false,
+            historyUnavailable: false,
+            conversationsError: false,
             conversationId: null,
             conversations: [],
             conversationsTruncated: false,
@@ -34,9 +36,11 @@ export class AIOdoo20Chatbot extends Component {
                 ? result.conversations
                 : [];
             this.state.conversationsTruncated = Boolean(result.truncated);
+            this.state.conversationsError = false;
         } catch {
             this.state.conversations = [];
             this.state.conversationsTruncated = false;
+            this.state.conversationsError = true;
         }
     }
 
@@ -57,6 +61,7 @@ export class AIOdoo20Chatbot extends Component {
                 throw new Error("Conversation history is unavailable");
             }
             this.state.historyTruncated = Boolean(result.truncated);
+            this.state.historyUnavailable = false;
             const history = Array.isArray(result.messages) ? result.messages : [];
             this.state.messages = history.map((message) => ({
                 id: nextMessageId++,
@@ -65,6 +70,7 @@ export class AIOdoo20Chatbot extends Component {
             }));
         } catch {
             this.state.historyTruncated = false;
+            this.state.historyUnavailable = true;
             this.state.messages = [{
                 id: nextMessageId++,
                 role: "assistant",
@@ -90,6 +96,7 @@ export class AIOdoo20Chatbot extends Component {
             }
             this.state.conversationId = result.conversation_id || null;
             this.state.historyTruncated = Boolean(result.truncated);
+            this.state.historyUnavailable = false;
             const history = Array.isArray(result.messages) ? result.messages : [];
             if (history.length) {
                 this.state.messages = [
@@ -103,6 +110,7 @@ export class AIOdoo20Chatbot extends Component {
             }
         } catch {
             this.state.historyTruncated = false;
+            this.state.historyUnavailable = true;
             // Chat remains usable when history is temporarily unavailable.
         } finally {
             this.state.loadingHistory = false;
@@ -117,6 +125,7 @@ export class AIOdoo20Chatbot extends Component {
         // The server creates the UUID on the first message; no browser crypto API required.
         this.state.conversationId = null;
         this.state.historyTruncated = false;
+        this.state.historyUnavailable = false;
         this.state.showHistory = false;
         this.state.messages = [{
             id: nextMessageId++,
