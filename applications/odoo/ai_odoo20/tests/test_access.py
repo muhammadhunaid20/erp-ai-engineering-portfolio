@@ -175,14 +175,23 @@ class TestAIWorkspaceAccess(TransactionCase):
         with patch(
             "odoo.addons.ai_odoo20.models.ai_provider_settings.get_provider",
             return_value=FailingProvider(),
-        ), self.assertRaises(UserError):
-            failed_settings.action_ai_odoo20_test_connection()
+        ):
+            failed_result = failed_settings.action_ai_odoo20_test_connection()
 
+        self.assertEqual(failed_result["params"]["type"], "warning")
         self.assertEqual(parameters.get_str("ai_odoo20.llm_provider"), "ollama")
         self.assertNotEqual(
             parameters.get_str("ai_odoo20.api_key"),
             "must-not-be-saved",
         )
+        provider_events = self.env["ai.odoo20.audit"].search([
+            ("action", "=", "provider_test"),
+        ])
+        self.assertEqual(
+            set(provider_events.mapped("reason_code")),
+            {"provider_test_succeeded", "provider_test_failed"},
+        )
+        self.assertTrue(all(event.request_id for event in provider_events))
 
     def test_conversation_ids_are_unique_and_turns_can_be_deleted(self):
         workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
