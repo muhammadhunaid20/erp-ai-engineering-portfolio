@@ -41,7 +41,9 @@ def test_chatbot_declares_and_uses_focus_targets():
     component = (root / "static/src/components/chatbot/chatbot.js").read_text()
     assert 't-ref="launcher"' in template
     assert 't-ref="composer"' in template
-    assert "useEffect" in component
-    assert "this.composerRef.el" in component
-    assert "this.launcherRef.el" in component
-    assert "this._assistantWasOpened" in component
+    assert "onPatched(() => {" in component
+    assert 'this.el.querySelector(".o_ai_odoo20_chatbot_composer textarea")?.focus()' in component
+    assert 'this.el.querySelector(".o_ai_odoo20_chatbot_launcher")?.focus()' in component
+    assert "this._assistantWasOpen" in component
+    assert "useRef" not in component
+    assert "useEffect" not in component
