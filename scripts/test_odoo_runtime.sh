@@ -116,6 +116,9 @@ env.cr.commit()
 assert record.id
 PY
 
+  printf 'Creating a disposable PostgreSQL backup for rollback verification...\n'
+  compose exec -T db pg_dump -U postgres -Fc -d ai_odoo_runtime -f /tmp/ai_odoo_runtime_before_lifecycle.dump
+
   printf 'Verifying in-place addon upgrade preserves application data...\n'
   run_odoo_cli \
     --database=ai_odoo_runtime --db_host=db --db_port=5432 \
@@ -161,6 +164,21 @@ assert module.state == "installed"
 assert env["ai.odoo20.workspace"].search_count([
     ("name", "=", "milestone-1-upgrade-sentinel")
 ]) == 0
+env.cr.execute("SELECT to_regclass('public.ai_knowledge_chunks')")
+assert env.cr.fetchone()[0] == "ai_knowledge_chunks"
+PY
+
+  printf 'Restoring the pre-upgrade backup into a separate rollback database...\n'
+  compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
+    "CREATE DATABASE ai_odoo_runtime_rollback OWNER odoo;"
+  compose exec -T db pg_restore -U postgres -d ai_odoo_runtime_rollback /tmp/ai_odoo_runtime_before_lifecycle.dump
+  run_odoo_cli shell \
+    --database=ai_odoo_runtime_rollback --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
+assert env["ai.odoo20.workspace"].search_count([
+    ("name", "=", "milestone-1-upgrade-sentinel")
+]) == 1
 env.cr.execute("SELECT to_regclass('public.ai_knowledge_chunks')")
 assert env.cr.fetchone()[0] == "ai_knowledge_chunks"
 PY
