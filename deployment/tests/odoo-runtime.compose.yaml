@@ -1,17 +1,21 @@
 services:
   db:
-    image: postgres:16
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: postgres
-      POSTGRES_USER: odoo
-      POSTGRES_PASSWORD: odoo-runtime-test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres-runtime-admin
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
       interval: 3s
       timeout: 3s
       retries: 20
     tmpfs:
       - /var/lib/postgresql/data
+    volumes:
+      - ./postgres-init/001-create-odoo-role.sql:/docker-entrypoint-initdb.d/001-create-odoo-role.sql:ro
+      - ../../ai-platform/mcp/migrations/001_knowledge_and_audit.sql:/opt/ai-knowledge-migration.sql:ro
+      - ./verify_rag_rls.sql:/opt/verify-rag-rls.sql:ro
 
   odoo-test:
     image: odoo:${ODOO_VERSION:-20.0}
@@ -23,7 +27,7 @@ services:
       USER: odoo
       PASSWORD: odoo-runtime-test
     volumes:
-      - ../../applications/odoo/${ODOO_ADDON:-ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
+      - ${ODOO_ADDON_PATH:-../../applications/odoo/ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
     command:
       - odoo
       - --database=ai_odoo_runtime
@@ -32,11 +36,54 @@ services:
       - --db_user=odoo
       - --db_password=odoo-runtime-test
       - --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
-      - --init=${ODOO_ADDON:-ai_odoo20}
+      - --init=${ODOO_INIT_MODULES:-ai_odoo20}
       - --test-enable
       - --test-tags=/${ODOO_ADDON:-ai_odoo20}
       - --stop-after-init
-      - --without-demo=all
+      - --without-demo
       - --max-cron-threads=0
       - --workers=0
       - --log-level=test
+
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  odoo-web:
+    image: odoo:${ODOO_VERSION:-20.0}
+    depends_on:
+      db:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo-runtime-test
+    ports:
+      - "127.0.0.1:8069:8069"
+    volumes:
+      - ${ODOO_ADDON_PATH:-../../applications/odoo/ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
+    command:
+      - odoo
+      - --database=ai_odoo_runtime
+      - --db_host=db
+      - --db_port=5432
+      - --db_user=odoo
+      - --db_password=odoo-runtime-test
+      - --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
+      - --http-port=8069
+      - --max-cron-threads=0
+      - --workers=0
+      - --log-level=warn
+
+volumes:
+  ollama_data:

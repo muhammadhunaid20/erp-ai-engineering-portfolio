@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
     id BIGSERIAL PRIMARY KEY,
     project_key TEXT NOT NULL,
     company_id BIGINT NULL,
+    shared_approved BOOLEAN NOT NULL DEFAULT FALSE,
     source TEXT NOT NULL,
     content TEXT NOT NULL,
     embedding VECTOR(768) NOT NULL,
@@ -15,6 +16,9 @@ CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (project_key, source, company_id, content_sha256, chunk_index)
 );
+ALTER TABLE ai_knowledge_chunks
+    ADD COLUMN IF NOT EXISTS shared_approved BOOLEAN NOT NULL DEFAULT FALSE;
+
 CREATE INDEX IF NOT EXISTS ai_knowledge_project_company_idx
     ON ai_knowledge_chunks(project_key, company_id);
 CREATE INDEX IF NOT EXISTS ai_knowledge_embedding_hnsw_idx
@@ -44,14 +48,14 @@ CREATE POLICY ai_knowledge_project_company_policy ON ai_knowledge_chunks
     USING (
         project_key = current_setting('app.project_key', true)
         AND (
-            company_id IS NULL
+            (company_id IS NULL AND shared_approved IS TRUE)
             OR company_id = NULLIF(current_setting('app.company_id', true), '')::BIGINT
         )
     )
     WITH CHECK (
         project_key = current_setting('app.project_key', true)
         AND (
-            company_id IS NULL
+            (company_id IS NULL AND shared_approved IS TRUE)
             OR company_id = NULLIF(current_setting('app.company_id', true), '')::BIGINT
         )
     );

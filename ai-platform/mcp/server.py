@@ -16,6 +16,7 @@ PGPASSWORD = os.getenv("PGPASSWORD", "")
 PROJECT_KEY = os.getenv("PROJECT_KEY", "")
 MCP_ACTOR_ID = os.getenv("MCP_ACTOR_ID", "mcp-service")
 RAG_INGEST_ENABLED = os.getenv("RAG_INGEST_ENABLED", "false").lower() == "true"
+RAG_SHARED_INGEST_APPROVED = os.getenv("RAG_SHARED_INGEST_APPROVED", "false").lower() == "true"
 
 
 def database():
@@ -65,12 +66,15 @@ def knowledge_ingest(source: str, content: str) -> dict:
     """Ingest a small approved shared text/Markdown document; disabled unless explicitly enabled."""
     if not RAG_INGEST_ENABLED:
         raise PermissionError("Knowledge ingestion is disabled by server policy.")
+    if not RAG_SHARED_INGEST_APPROVED:
+        raise PermissionError("Shared knowledge ingestion requires explicit administrator approval.")
     if not source.strip() or len(source) > 250 or not content.strip() or len(content) > 50000:
         raise ValueError("Source/content is empty or exceeds the configured size limit.")
     with database() as conn:
         count = rag_ingest_text(
             conn, project_key=PROJECT_KEY, source=source, content=content,
             company_id=None, metadata={"ingested_by": MCP_ACTOR_ID},
+            shared_approved=True,
         )
         audit(conn, "knowledge_ingest", "allowed")
         return {"stored_chunks": count, "project_key": PROJECT_KEY, "source": source}

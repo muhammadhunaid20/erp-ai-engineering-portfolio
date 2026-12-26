@@ -12,6 +12,41 @@ SPEC.loader.exec_module(rag)
 
 
 class ChunkingTests(unittest.TestCase):
+    def test_embedding_response_must_be_an_object_with_finite_vectors(self):
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return self.payload
+
+        cases = [
+            b"[]",
+            b"{",
+            __import__("json").dumps({"embeddings": [[0.0] * (rag.EMBEDDING_DIMENSIONS - 1)]}).encode(),
+            __import__("json").dumps({"embeddings": [[float("nan")] * rag.EMBEDDING_DIMENSIONS]}).encode(),
+            __import__("json").dumps({"embeddings": [[True] * rag.EMBEDDING_DIMENSIONS]}).encode(),
+        ]
+        for payload in cases:
+            with self.subTest(payload=payload[:20]), patch.object(
+                rag, "urlopen", return_value=Response(payload)
+            ), self.assertRaises(RuntimeError):
+                rag.embed_texts(["policy"])
+
+    def test_search_rejects_unbounded_or_invalid_inputs(self):
+        class Connection:
+            def cursor(self):
+                raise AssertionError("Invalid input must be rejected before database access")
+        conn = Connection()
+        for kwargs in (
+            {"project_key": "", "query": "policy"},
+            {"project_key": "p1", "query": " "},
+            {"project_key": "p1", "query": "x" * 4001},
+            {"project_key": "p1", "query": "policy", "limit": True},
+            {"project_key": "p1", "query": "policy", "company_id": 0},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                rag.search_knowledge(conn, **kwargs)
+
     def test_empty_and_whitespace_return_no_chunks(self):
         self.assertEqual(rag.chunk_text("  \n "), [])
 
@@ -28,6 +63,94 @@ class ChunkingTests(unittest.TestCase):
     def test_unsupported_file_rejected(self):
         with self.assertRaisesRegex(ValueError, "Only UTF-8"):
             rag.ingest_file(None, project_key="p1", path="secret.pdf")
+
+
+    def test_shared_ingestion_persists_explicit_approval_flag(self):
+        class Cursor:
+            def __init__(self): self.calls = []
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params): self.calls.append((query, params))
+        class Connection:
+            def __init__(self): self.last = Cursor(); self.committed = False
+            def cursor(self): return self.last
+            def commit(self): self.committed = True
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            rag.ingest_text(conn, project_key="p1", source="policy.md",
+                            content="Approved policy", shared_approved=True)
+        insert_sql, insert_params = conn.last.calls[-1]
+        self.assertIn("shared_approved", insert_sql)
+        self.assertIs(insert_params[2], True)
+        self.assertTrue(conn.committed)
+
+    def test_company_private_ingestion_cannot_be_marked_shared(self):
+        class Cursor:
+            def __init__(self): self.calls = []
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params): self.calls.append((query, params))
+        class Connection:
+            def __init__(self): self.last = Cursor()
+            def cursor(self): return self.last
+            def commit(self): pass
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            rag.ingest_text(conn, project_key="p1", source="internal.md",
+                            content="Private policy", company_id=7, shared_approved=True)
+        self.assertIs(conn.last.calls[-1][1][2], False)
+
+
+    def test_unscoped_search_can_only_return_approved_shared_chunks(self):
+        class Cursor:
+            description = []
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params):
+                self.query, self.params = query, params
+            def fetchall(self): return []
+        class Connection:
+            def cursor(self):
+                self.last = Cursor()
+                return self.last
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            rag.search_knowledge(conn, project_key="project-a", query="policy", company_id=None)
+        self.assertIn("company_id IS NULL AND shared_approved IS TRUE", conn.last.query)
+        self.assertIn("company_id = %s AND %s IS NOT NULL", conn.last.query)
+        self.assertEqual(conn.last.params[1:4], ("project-a", None, None))
+
+    def test_search_returns_stable_source_chunk_and_relevance_metadata(self):
+        from types import SimpleNamespace
+
+        class Cursor:
+            description = [
+                SimpleNamespace(name=name)
+                for name in ("id", "source", "chunk_index", "content", "company_id", "metadata", "similarity")
+            ]
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params): self.query, self.params = query, params
+            def fetchall(self):
+                return [(42, "policy.md", 3, "approved policy", None, {"kind": "policy"}, 0.91)]
+
+        class Connection:
+            def cursor(self):
+                self.last = Cursor()
+                return self.last
+
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            results = rag.search_knowledge(conn, project_key="project-a", query="policy")
+        self.assertEqual(results, [{
+            "id": 42,
+            "source": "policy.md",
+            "chunk_index": 3,
+            "content": "approved policy",
+            "company_id": None,
+            "metadata": {"kind": "policy"},
+            "similarity": 0.91,
+        }])
 
     def test_project_scope_and_company_filter_are_in_query(self):
         class Cursor:
@@ -46,8 +169,9 @@ class ChunkingTests(unittest.TestCase):
             rag.search_knowledge(conn, project_key="project-a", company_id=7, query="policy")
         sql = conn.last.query
         self.assertIn("project_key=%s", sql)
-        self.assertIn("company_id IS NULL OR company_id IS NOT DISTINCT FROM %s", sql)
-        self.assertEqual(conn.last.params[1:3], ("project-a", 7))
+        self.assertIn("SELECT id, source, chunk_index, content", sql)
+        self.assertIn("(company_id IS NULL AND shared_approved IS TRUE) OR (company_id = %s AND %s IS NOT NULL)", sql)
+        self.assertEqual(conn.last.params[1:4], ("project-a", 7, 7))
 
 
 if __name__ == "__main__":

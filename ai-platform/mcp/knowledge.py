@@ -6,6 +6,7 @@ transactional facts must be fetched from the ERP through permission-checked tool
 from __future__ import annotations
 
 import hashlib
+import math
 import os
 from pathlib import Path
 from typing import Iterable
@@ -53,18 +54,30 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
     try:
         with urlopen(request, timeout=45) as response:
             result = json.loads(response.read().decode())
-    except (URLError, TimeoutError) as exc:
-        raise RuntimeError("Embedding provider is unavailable") from exc
-    vectors = result.get("embeddings", [])
-    if len(vectors) != len(texts):
+    except (URLError, TimeoutError, ValueError, OSError) as exc:
+        raise RuntimeError("Embedding provider is unavailable or returned invalid JSON") from exc
+    if not isinstance(result, dict):
+        raise RuntimeError("Embedding provider returned an invalid response")
+    vectors = result.get("embeddings")
+    if not isinstance(vectors, list) or len(vectors) != len(texts):
         raise RuntimeError("Embedding provider returned an unexpected vector count")
-    if any(len(vector) != EMBEDDING_DIMENSIONS for vector in vectors):
-        raise RuntimeError("Embedding dimensions do not match EMBEDDING_DIMENSIONS")
-    return vectors
+    normalized = []
+    for vector in vectors:
+        if not isinstance(vector, list) or len(vector) != EMBEDDING_DIMENSIONS:
+            raise RuntimeError("Embedding dimensions do not match EMBEDDING_DIMENSIONS")
+        try:
+            values = [float(value) for value in vector]
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise RuntimeError("Embedding provider returned non-numeric values") from exc
+        if any(isinstance(value, bool) for value in vector) or not all(math.isfinite(value) for value in values):
+            raise RuntimeError("Embedding provider returned non-finite values")
+        normalized.append(values)
+    return normalized
 
 
 def ingest_text(conn, *, project_key: str, source: str, content: str,
-                company_id: int | None = None, metadata: dict | None = None) -> int:
+                company_id: int | None = None, metadata: dict | None = None,
+                shared_approved: bool = False) -> int:
     """Chunk, embed and upsert one text document; caller supplies a scoped DB connection."""
     if not project_key or not source or not content.strip():
         raise ValueError("project_key, source and non-empty content are required")
@@ -80,10 +93,10 @@ def ingest_text(conn, *, project_key: str, source: str, content: str,
         for index, (chunk, vector) in enumerate(zip(chunks, vectors)):
             cur.execute(
                 """INSERT INTO ai_knowledge_chunks
-                   (project_key, company_id, source, content, embedding, metadata, content_sha256, chunk_index)
-                   VALUES (%s,%s,%s,%s,%s::vector,%s::jsonb,%s,%s)""",
-                (project_key, company_id, source, chunk, _vector_literal(vector),
-                 json.dumps(metadata or {}), digest, index),
+                   (project_key, company_id, shared_approved, source, content, embedding, metadata, content_sha256, chunk_index)
+                   VALUES (%s,%s,%s,%s,%s,%s::vector,%s::jsonb,%s,%s)""",
+                (project_key, company_id, bool(shared_approved) if company_id is None else False,
+                 source, chunk, _vector_literal(vector), json.dumps(metadata or {}), digest, index),
             )
     conn.commit()
     return len(chunks)
@@ -92,22 +105,26 @@ def ingest_text(conn, *, project_key: str, source: str, content: str,
 def search_knowledge(conn, *, project_key: str, query: str,
                      company_id: int | None = None, limit: int = 5) -> list[dict]:
     """Retrieve only shared or same-company chunks inside the requested project."""
-    if not project_key or not query.strip():
-        raise ValueError("project_key and query are required")
-    if not 1 <= limit <= 20:
-        raise ValueError("limit must be between 1 and 20")
+    if not isinstance(project_key, str) or not project_key.strip() or len(project_key) > 128:
+        raise ValueError("project_key must contain 1-128 characters")
+    if not isinstance(query, str) or not query.strip() or len(query) > 4000:
+        raise ValueError("query must contain 1-4000 characters")
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 20:
+        raise ValueError("limit must be an integer between 1 and 20")
+    if company_id is not None and (not isinstance(company_id, int) or isinstance(company_id, bool) or company_id <= 0):
+        raise ValueError("company_id must be a positive integer or None")
     vector = _vector_literal(embed_texts([query])[0])
     with conn.cursor() as cur:
         _set_scope(cur, project_key, company_id)
         cur.execute(
-            """SELECT source, content, company_id, metadata,
+            """SELECT id, source, chunk_index, content, company_id, metadata,
                       1 - (embedding <=> %s::vector) AS similarity
                FROM ai_knowledge_chunks
                WHERE project_key=%s
-                 AND (company_id IS NULL OR company_id IS NOT DISTINCT FROM %s)
+                 AND ((company_id IS NULL AND shared_approved IS TRUE) OR (company_id = %s AND %s IS NOT NULL))
                ORDER BY embedding <=> %s::vector
                LIMIT %s""",
-            (vector, project_key, company_id, vector, limit),
+            (vector, project_key, company_id, company_id, vector, limit),
         )
         columns = [item.name for item in cur.description]
         return [dict(zip(columns, row)) for row in cur.fetchall()]

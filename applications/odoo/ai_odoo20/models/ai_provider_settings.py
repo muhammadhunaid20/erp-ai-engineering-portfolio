@@ -1,4 +1,5 @@
 """Guided, administrator-only AI provider setup."""
+import uuid
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
@@ -81,6 +82,7 @@ class AIOdoo20Settings(models.TransientModel):
         if not 1 <= self.ai_odoo20_timeout <= 300:
             raise UserError(_("Set the request timeout to a value from 1 to 300 seconds."))
 
+        request_id = str(uuid.uuid4())
         try:
             provider = get_provider(
                 provider_name, api_key, model,
@@ -91,13 +93,40 @@ class AIOdoo20Settings(models.TransientModel):
                 system="This is a short connection test. Do not include any other text.",
             )
         except LLMError as exc:
-            raise UserError(_("Connection test failed: %s") % str(exc)) from exc
+            self.env["ai.odoo20.audit"]._create_event(
+                "provider_test", "error", "provider_test_failed", request_id
+            )
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": _("AI connection test failed"),
+                    "message": _("Connection test failed: %s") % str(exc),
+                    "type": "warning",
+                    "sticky": True,
+                },
+            }
 
         if not answer:
-            raise UserError(_("The provider responded without a usable answer."))
+            self.env["ai.odoo20.audit"]._create_event(
+                "provider_test", "error", "provider_test_empty_response", request_id
+            )
+            return {
+                "type": "ir.actions.client",
+                "tag": "display_notification",
+                "params": {
+                    "title": _("AI connection test failed"),
+                    "message": _("The provider responded without a usable answer."),
+                    "type": "warning",
+                    "sticky": True,
+                },
+            }
 
         # Save only after a successful real inference request.
         self.execute()
+        self.env["ai.odoo20.audit"]._create_event(
+            "provider_test", "allowed", "provider_test_succeeded", request_id
+        )
         return {
             "type": "ir.actions.client",
             "tag": "display_notification",
