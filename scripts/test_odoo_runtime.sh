@@ -171,7 +171,7 @@ PY
   printf 'Restoring the pre-upgrade backup into a separate rollback database...\n'
   compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
     "CREATE DATABASE ai_odoo_runtime_rollback OWNER odoo;"
-  compose exec -T db pg_restore -U postgres -d ai_odoo_runtime_rollback /tmp/ai_odoo_runtime_before_lifecycle.dump
+  compose exec -T db pg_restore --exit-on-error -U postgres -d ai_odoo_runtime_rollback /tmp/ai_odoo_runtime_before_lifecycle.dump
   run_odoo_cli shell \
     --database=ai_odoo_runtime_rollback --db_host=db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
