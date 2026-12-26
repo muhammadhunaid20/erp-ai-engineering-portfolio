@@ -13,6 +13,7 @@ export class AIOdoo20Chatbot extends Component {
             prompt: "",
             sending: false,
             loadingHistory: true,
+            historyTruncated: false,
             conversationId: null,
             conversations: [],
             conversationsTruncated: false,
@@ -56,6 +57,7 @@ export class AIOdoo20Chatbot extends Component {
             if (result.error) {
                 throw new Error("Conversation history is unavailable");
             }
+            this.state.historyTruncated = Boolean(result.truncated);
             const history = Array.isArray(result.messages) ? result.messages : [];
             this.state.messages = history.map((message) => ({
                 id: nextMessageId++,
@@ -63,6 +65,7 @@ export class AIOdoo20Chatbot extends Component {
                 content: message.content,
             }));
         } catch {
+            this.state.historyTruncated = false;
             this.state.messages = [{
                 id: nextMessageId++,
                 role: "assistant",
@@ -83,7 +86,11 @@ export class AIOdoo20Chatbot extends Component {
     async loadHistory() {
         try {
             const result = await rpc("/ai_odoo20/history", { limit: 20 });
+            if (result.error) {
+                throw new Error("Conversation history is unavailable");
+            }
             this.state.conversationId = result.conversation_id || null;
+            this.state.historyTruncated = Boolean(result.truncated);
             const history = Array.isArray(result.messages) ? result.messages : [];
             if (history.length) {
                 this.state.messages = [
@@ -96,6 +103,7 @@ export class AIOdoo20Chatbot extends Component {
                 ];
             }
         } catch {
+            this.state.historyTruncated = false;
             // Chat remains usable when history is temporarily unavailable.
         } finally {
             this.state.loadingHistory = false;
@@ -109,6 +117,7 @@ export class AIOdoo20Chatbot extends Component {
     startNewConversation() {
         // The server creates the UUID on the first message; no browser crypto API required.
         this.state.conversationId = null;
+        this.state.historyTruncated = false;
         this.state.showHistory = false;
         this.state.messages = [{
             id: nextMessageId++,
