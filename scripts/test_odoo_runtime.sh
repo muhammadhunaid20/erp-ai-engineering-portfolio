@@ -6,26 +6,9 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 COMPOSE_FILE="$ROOT/deployment/tests/odoo-runtime.compose.yaml"
 ODOO_VERSION="${ODOO_VERSION:-20.0}"
-case "$ODOO_VERSION" in
-  19.0) ODOO_ADDON="${ODOO_ADDON:-ai_odoo19}" ;;
-  20.0) ODOO_ADDON="${ODOO_ADDON:-ai_odoo20}" ;;
-  *)
-    printf 'Unsupported ODOO_VERSION=%s (supported runtime harness: 19.0 or 20.0)\n' "$ODOO_VERSION" >&2
-    exit 2
-    ;;
-esac
-
-case "$ODOO_ADDON" in
-  ai_odoo19|ai_odoo20) ;;
-  *)
-    printf 'Unsupported ODOO_ADDON=%s\n' "$ODOO_ADDON" >&2
-    exit 2
-    ;;
-esac
-
-if [[ "$ODOO_VERSION" == "19.0" && "$ODOO_ADDON" != "ai_odoo19" ]] ||
-   [[ "$ODOO_VERSION" == "20.0" && "$ODOO_ADDON" != "ai_odoo20" ]]; then
-  printf 'ERP adapter version and Odoo image version must match.\n' >&2
+ODOO_ADDON="${ODOO_ADDON:-ai_odoo20}"
+if [[ "$ODOO_VERSION" != "20.0" || "$ODOO_ADDON" != "ai_odoo20" ]]; then
+  printf 'Milestone 1 runtime harness is restricted to AI Odoo 20 (ODOO_VERSION=20.0, ODOO_ADDON=ai_odoo20).\\n' >&2
   exit 2
 fi
 
