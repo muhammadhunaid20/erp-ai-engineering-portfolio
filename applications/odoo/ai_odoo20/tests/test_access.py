@@ -10,13 +10,14 @@ class TestAIWorkspaceAccess(TransactionCase):
         super().setUp()
         group_user = self.env.ref("base.group_user")
         company = self.env.company
+        self.company_b = self.env['res.company'].create({'name': 'AI workspace company B'})
         users = self.env["res.users"].with_context(no_reset_password=True)
         self.user_a = users.create({
             "name": "AI workspace user A",
             "login": "ai-workspace-user-a",
             "email": "ai-workspace-user-a@example.test",
             "company_id": company.id,
-            "company_ids": [Command.set([company.id])],
+            "company_ids": [Command.set([company.id, self.company_b.id])],
             "group_ids": [Command.set([group_user.id])],
         })
         self.user_b = users.create({
@@ -39,6 +40,21 @@ class TestAIWorkspaceAccess(TransactionCase):
         )
         with self.assertRaises(AccessError):
             workspace.with_user(self.user_b).read(["name"])
+
+    def test_workspace_records_are_isolated_by_active_company(self):
+        workspace_model = self.env['ai.odoo20.workspace'].with_user(self.user_a)
+        company_b_record = workspace_model.with_company(self.company_b).create({
+            'name': 'Company B private prompt',
+            'prompt': 'A company B question',
+        })
+        company_a_rows = workspace_model.with_company(self.env.company).search(
+            [('id', '=', company_b_record.id)]
+        )
+        company_b_rows = workspace_model.with_company(self.company_b).search(
+            [('id', '=', company_b_record.id)]
+        )
+        self.assertFalse(company_a_rows)
+        self.assertEqual(company_b_rows, company_b_record)
 
     def test_persisted_chat_turns_are_private_to_the_owner(self):
         turn = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
