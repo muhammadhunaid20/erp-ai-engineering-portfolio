@@ -140,6 +140,20 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('math.isfinite(value)', rag)
         self.assertIn('Knowledge embedding dimensions are invalid.', rag)
 
+    def test_conversation_lifecycle_is_scoped_and_deletable(self):
+        model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
+        controller = (ADDON / "controllers/chatbot.py").read_text()
+        javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
+        template = (ADDON / "static/src/components/chatbot/chatbot.xml").read_text()
+        self.assertIn("conversation_id = fields.Char(", model)
+        self.assertIn("default=lambda self: str(uuid.uuid4())", model)
+        self.assertIn('("conversation_id", "=", conversation_id)', controller)
+        self.assertIn('"/ai_odoo20/history/clear"', controller)
+        self.assertIn("records.unlink()", controller)
+        self.assertIn("this.startNewConversation()", javascript)
+        self.assertIn('rpc("/ai_odoo20/history/clear"', javascript)
+        self.assertIn('aria-label="Delete this conversation"', template)
+
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
         self.assertIn("import { Component, proxy } from \"@odoo/owl\";", javascript)
