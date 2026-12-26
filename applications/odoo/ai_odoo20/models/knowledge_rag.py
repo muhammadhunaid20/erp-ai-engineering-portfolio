@@ -63,7 +63,7 @@ def search_knowledge(env, query, limit=4):
                    1 - (embedding <=> %s::vector) AS similarity
             FROM ai_knowledge_chunks
             WHERE project_key = %s
-              AND (company_id IS NULL OR company_id = %s)
+              AND ((company_id IS NULL AND shared_approved IS TRUE) OR company_id = %s)
             ORDER BY embedding <=> %s::vector
             LIMIT %s
             """,
