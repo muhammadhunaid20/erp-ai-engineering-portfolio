@@ -13,6 +13,7 @@ export class AIOdoo20Chatbot extends Component {
             prompt: "",
             sending: false,
             loadingHistory: true,
+            conversationId: null,
             messages: [{
                 id: nextMessageId++,
                 role: "assistant",
@@ -25,6 +26,7 @@ export class AIOdoo20Chatbot extends Component {
     async loadHistory() {
         try {
             const result = await rpc("/ai_odoo20/history", { limit: 20 });
+            this.state.conversationId = result.conversation_id || null;
             const history = Array.isArray(result.messages) ? result.messages : [];
             if (history.length) {
                 this.state.messages = [
@@ -45,6 +47,35 @@ export class AIOdoo20Chatbot extends Component {
 
     toggleChat() {
         this.state.isOpen = !this.state.isOpen;
+    }
+
+    startNewConversation() {
+        this.state.conversationId = crypto.randomUUID();
+        this.state.messages = [{
+            id: nextMessageId++,
+            role: "assistant",
+            content: "New conversation started. Ask me about the Odoo data you are authorized to access.",
+        }];
+        this.state.prompt = "";
+    }
+
+    async clearConversation() {
+        const conversationId = this.state.conversationId;
+        if (conversationId) {
+            try {
+                await rpc("/ai_odoo20/history/clear", {
+                    conversation_id: conversationId,
+                });
+            } catch {
+                this.state.messages.push({
+                    id: nextMessageId++,
+                    role: "assistant",
+                    content: "This conversation could not be deleted. Please try again.",
+                });
+                return;
+            }
+        }
+        this.startNewConversation();
     }
 
     onKeydown(event) {
@@ -77,7 +108,11 @@ export class AIOdoo20Chatbot extends Component {
             const result = await rpc("/ai_odoo20/chat", {
                 prompt,
                 screen_context: document.title || "",
+                conversation_id: this.state.conversationId,
             });
+            if (result.conversation_id) {
+                this.state.conversationId = result.conversation_id;
+            }
             this.state.messages.push({
                 id: nextMessageId++,
                 role: "assistant",
