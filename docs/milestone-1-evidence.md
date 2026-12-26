@@ -48,12 +48,16 @@ The Odoo 20 runtime job used the official Odoo 20 image and installed `stock_acc
 - Read-only Odoo 20 move-based valuation-linkage diagnostics and optional queue-job diagnostics.
 - Evaluation dataset, adapter-driven runner, and zero-tolerance release-gate logic.
 
+## Browser harness added
+
+A non-destructive Playwright smoke harness is available at `scripts/test_odoo20_browser.py`. Its preflight/origin-validation unit tests are included in Milestone 1 CI, and the Odoo 20 addon README documents installation and execution. It checks the floating launcher, dialog semantics, accessible composer/log, Escape handling, and narrow viewport layout without sending messages or modifying ERP records. This is preparation for browser acceptance, **not evidence that the browser test has been run against a live Odoo instance**.
+
 ## Remaining acceptance evidence — not yet verified
 
 These items must not be represented as completed solely because the code and CI checks pass:
 
 1. **Live model evaluation:** run the complete evaluation dataset against a real configured Ollama/OpenAI/Anthropic inference endpoint. Provider unit tests and the Odoo provider-settings test use deterministic mocks; they are not live model results.
-2. **Browser-level UX/accessibility:** execute the floating assistant in a real browser across representative Odoo backend screens, including keyboard and narrow-screen behavior. Current CI validates assets, markup, CSS contracts, and Odoo runtime installation, not a full browser session.
+2. **Browser-level UX/accessibility:** run `scripts/test_odoo20_browser.py` against a live Odoo 20 instance with a non-admin test user, then save its output and tested backend paths. The harness and its preflight checks are now in the repository; no live browser session has yet been executed. Current CI does not run a full browser session.
 3. **Production deployment configuration:** verify the target deployment's actual secret provisioning, database roles/grants, RLS settings, provider endpoint reachability, and backups. CI verifies the disposable test deployment and role separation, not the user's production environment.
 4. **Business reconciliation:** this milestone supplies bounded diagnostic candidates only. It does not claim a complete Trial Balance versus Stock Balance reconciliation or calculate financial totals from partial samples.
 5. **MCP ERP-record access:** intentionally disabled until a verified caller identity and delegated Odoo ACL/record-rule/company context are implemented and tested.
