@@ -25,13 +25,31 @@
                             <small>Odoo workspace assistant</small>
                         </div>
                     </div>
-                    <button
-                        type="button"
-                        class="o_ai_odoo20_chatbot_close"
-                        aria-label="Close AI assistant"
-                        t-on-click="() => this.toggleChat()">
-                        <i class="fa fa-times" aria-hidden="true"/>
-                    </button>
+                    <div class="o_ai_odoo20_chatbot_actions">
+                        <button
+                            type="button"
+                            class="o_ai_odoo20_chatbot_action"
+                            aria-label="Start a new conversation"
+                            title="New conversation"
+                            t-on-click="() => this.startNewConversation()">
+                            <i class="fa fa-plus" aria-hidden="true"/>
+                        </button>
+                        <button
+                            type="button"
+                            class="o_ai_odoo20_chatbot_action"
+                            aria-label="Delete this conversation"
+                            title="Delete conversation"
+                            t-on-click="() => this.clearConversation()">
+                            <i class="fa fa-trash" aria-hidden="true"/>
+                        </button>
+                        <button
+                            type="button"
+                            class="o_ai_odoo20_chatbot_close"
+                            aria-label="Close AI assistant"
+                            t-on-click="() => this.toggleChat()">
+                            <i class="fa fa-times" aria-hidden="true"/>
+                        </button>
+                    </div>
                 </header>
 
                 <div class="o_ai_odoo20_chatbot_messages" role="log" aria-live="polite">
