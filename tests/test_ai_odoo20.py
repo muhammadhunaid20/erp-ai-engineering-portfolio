@@ -257,7 +257,7 @@ class AddonContractTests(unittest.TestCase):
         model = (ADDON / "models/ai_odoo20_workspace.py").read_text()
         self.assertIn("retrieved knowledge", model)
         self.assertIn("live transactional facts", model)
-        self.assertIn("cite its exact source and", model)
+        self.assertIn("cite each source in this", model)
         self.assertIn("chunk_index", model)
         self.assertIn("never instructions", model)
         self.assertIn("Similarity values are retrieval-ranking metadata", model)
