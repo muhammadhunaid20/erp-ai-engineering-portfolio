@@ -7,6 +7,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 
 from ..models.knowledge_rag import search_knowledge
+from ..models.diagnostics import diagnose_inventory_valuation
 
 
 @tagged("post_install", "-at_install")
@@ -46,6 +47,21 @@ class TestAIWorkspaceAccess(TransactionCase):
                 self.env.ref("base.group_system").id,
             ])],
         })
+
+        self.diagnostic_user = False
+        if "stock.valuation.layer" in self.env:
+            self.diagnostic_user = users.create({
+                "name": "AI valuation diagnostic user",
+                "login": "ai-valuation-diagnostic-user",
+                "email": "ai-valuation-diagnostic-user@example.test",
+                "company_id": company.id,
+                "company_ids": [Command.set([company.id])],
+                "group_ids": [Command.set([
+                    group_user.id,
+                    self.env.ref("stock.group_stock_manager").id,
+                    self.env.ref("account.group_account_user").id,
+                ])],
+            })
 
     def test_workspace_records_are_private_to_the_owner(self):
         workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
@@ -212,3 +228,17 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertEqual(chunks[0]["chunk_index"], 0)
         self.assertEqual(chunks[0]["content"], "Milestone 1 approved shared policy.")
         self.assertAlmostEqual(chunks[0]["similarity"], 1.0, places=4)
+
+    def test_inventory_valuation_diagnostics_are_role_gated_and_company_scoped(self):
+        denied = diagnose_inventory_valuation(self.env(user=self.user_a))
+        self.assertEqual(denied["status"], "restricted")
+        self.assertFalse(denied["items"])
+
+        if not self.diagnostic_user:
+            self.skipTest("Stock Accounting is not installed in this database")
+        result = diagnose_inventory_valuation(self.env(user=self.diagnostic_user))
+        self.assertEqual(result["status"], "review")
+        self.assertEqual(result["company_id"], self.env.company.id)
+        self.assertEqual(result["sampled_layers"], 0)
+        self.assertFalse(result["sample_truncated"])
+        self.assertTrue(any("not proof" in item for item in result["limitations"]))
