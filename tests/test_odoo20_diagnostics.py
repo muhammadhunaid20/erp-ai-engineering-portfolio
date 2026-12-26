@@ -136,6 +136,46 @@ class Odoo20DiagnosticTests(unittest.TestCase):
         self.assertTrue(any("truncated" in item for item in result["limitations"]))
         self.assertEqual(valuation.calls[0]["limit"], 2)
 
+    def test_queue_diagnostics_are_admin_only_and_company_scoped(self):
+        queue = FakeModel(
+            fields={
+                "company_id": {},
+                "state": {},
+                "name": {},
+                "date_started": {},
+                "date_created": {},
+            },
+            rows=[
+                {"id": 1, "name": "Failed task", "state": "failed", "date_started": None},
+                {"id": 2, "name": "Stuck task", "state": "started", "date_started": "2020-01-01 00:00:00"},
+                {"id": 3, "name": "Recent task", "state": "started", "date_started": "2099-01-01 00:00:00"},
+            ],
+        )
+        env = FakeEnv(
+            {"queue.job": queue},
+            {"base.group_system": True},
+            company_id=9,
+        )
+        result = diagnostics.diagnose_queue_jobs(env)
+        self.assertEqual(result["status"], "review")
+        self.assertEqual(
+            {item["review_reason"] for item in result["items"]},
+            {"failed", "started_for_over_one_hour"},
+        )
+        self.assertIn(("company_id", "=", 9), queue.calls[0]["domain"])
+        self.assertNotIn("exc_info", result["items"][0])
+
+    def test_queue_diagnostics_require_system_administrator(self):
+        queue = FakeModel(
+            fields={"company_id": {}, "state": {}},
+            rows=[{"id": 1, "state": "failed"}],
+        )
+        env = FakeEnv({"queue.job": queue})
+        result = diagnostics.diagnose_queue_jobs(env)
+        self.assertEqual(result["status"], "restricted")
+        self.assertFalse(result["items"])
+        self.assertFalse(queue.calls)
+
     def test_invalid_limit_is_rejected(self):
         with self.assertRaises(ValueError):
             diagnostics.diagnose_inventory_valuation(FakeEnv({}), limit=101)
