@@ -189,7 +189,7 @@ export class AIOdoo20Chatbot extends Component {
             this.toggleChat();
             return;
         }
-        if (event.key === "Enter" && !event.shiftKey) {
+        if (event.key === "Enter" && !event.shiftKey && event.target?.tagName === "TEXTAREA") {
             event.preventDefault();
             this.sendMessage();
         }
