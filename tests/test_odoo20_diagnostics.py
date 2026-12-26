@@ -24,7 +24,50 @@ class FakeUser:
         return self.groups.get(group, False)
 
 
+class FakeProduct:
+    def __init__(self, display_name):
+        self.display_name = display_name
+
+
+class FakeAccountMove:
+    def __init__(self, record_id, display_name, state):
+        self.id = record_id
+        self.display_name = display_name
+        self.state = state
+
+
+class FakeStockMove:
+    def __init__(
+        self, record_id, name, product, account_move=None,
+        should_create=True, date="2026-12-01 10:00:00",
+    ):
+        self.id = record_id
+        self.name = name
+        self.reference = name
+        self.product_id = FakeProduct(product)
+        self.account_move_id = account_move
+        self.date = date
+        self.should_create = should_create
+
+    def _should_create_account_move(self):
+        return self.should_create
+
+
 class FakeModel:
+    def __init__(self, fields=None, rows=None):
+        self.fields = fields or {}
+        self.rows = rows or []
+        self.calls = []
+
+    def fields_get(self):
+        return self.fields
+
+    def search(self, domain, limit, order=None):
+        self.calls.append({"domain": domain, "limit": limit, "order": order})
+        return self.rows[:limit]
+
+
+class FakeQueueModel:
     def __init__(self, fields=None, rows=None):
         self.fields = fields or {}
         self.rows = rows or []
@@ -51,6 +94,16 @@ class FakeEnv:
         return self.models[model_name]
 
 
+STOCK_MOVE_FIELDS = {
+    "company_id": {},
+    "state": {},
+    "product_id": {},
+    "account_move_id": {},
+    "value": {},
+    "quantity": {},
+}
+
+
 class Odoo20DiagnosticTests(unittest.TestCase):
     def test_missing_stock_account_module_fails_closed(self):
         env = FakeEnv({})
@@ -59,48 +112,39 @@ class Odoo20DiagnosticTests(unittest.TestCase):
         self.assertFalse(result["items"])
 
     def test_missing_roles_returns_no_record_details(self):
-        valuation = FakeModel(
-            fields={"company_id": {}, "account_move_id": {}},
-            rows=[{"id": 99, "account_move_id": False}],
-        )
-        env = FakeEnv({"stock.valuation.layer": valuation})
+        moves = FakeModel(fields=STOCK_MOVE_FIELDS, rows=[
+            FakeStockMove(99, "WH/IN/099", "Restricted product")
+        ])
+        env = FakeEnv({"stock.move": moves})
         result = diagnostics.diagnose_inventory_valuation(env)
         self.assertEqual(result["status"], "restricted")
         self.assertFalse(result["items"])
-        self.assertFalse(valuation.calls)
+        self.assertFalse(moves.calls)
 
-    def test_reports_bounded_unlinked_and_unposted_candidates(self):
-        valuation = FakeModel(
-            fields={
-                "company_id": {},
-                "account_move_id": {},
-                "product_id": {},
-                "stock_move_id": {},
-                "create_date": {},
-            },
+    def test_reports_bounded_missing_and_unposted_journal_entries(self):
+        moves = FakeModel(
+            fields=STOCK_MOVE_FIELDS,
             rows=[
-                {
-                    "id": 11,
-                    "account_move_id": False,
-                    "product_id": [3, "Product A"],
-                    "stock_move_id": [21, "WH/IN/001"],
-                    "create_date": "2026-12-01 10:00:00",
-                },
-                {
-                    "id": 12,
-                    "account_move_id": [31, "MISC/2026/001"],
-                    "product_id": [4, "Product B"],
-                    "stock_move_id": [22, "WH/OUT/001"],
-                    "create_date": "2026-12-02 10:00:00",
-                },
+                FakeStockMove(
+                    11, "WH/IN/001", "Product A", account_move=None,
+                    should_create=True,
+                ),
+                FakeStockMove(
+                    12, "WH/OUT/001", "Product B",
+                    account_move=FakeAccountMove(31, "MISC/2026/001", "draft"),
+                ),
+                FakeStockMove(
+                    13, "WH/IN/003", "Product C",
+                    account_move=FakeAccountMove(32, "MISC/2026/002", "posted"),
+                ),
+                FakeStockMove(
+                    14, "WH/IN/004", "Periodic product", account_move=None,
+                    should_create=False,
+                ),
             ],
         )
-        moves = FakeModel(
-            fields={"name": {}, "state": {}, "date": {}},
-            rows=[{"id": 31, "name": "MISC/2026/001", "state": "draft", "date": "2026-12-02"}],
-        )
         env = FakeEnv(
-            {"stock.valuation.layer": valuation, "account.move": moves},
+            {"stock.move": moves},
             {
                 "stock.group_stock_manager": True,
                 "account.group_account_user": True,
@@ -110,34 +154,41 @@ class Odoo20DiagnosticTests(unittest.TestCase):
         result = diagnostics.diagnose_inventory_valuation(env, limit=10)
         self.assertEqual(result["status"], "review")
         self.assertEqual(result["company_id"], 7)
-        self.assertEqual(result["sampled_layers"], 2)
+        self.assertEqual(result["sampled_moves"], 4)
         self.assertFalse(result["sample_truncated"])
-        self.assertEqual(result["potential_unlinked_layers"][0]["valuation_layer_id"], 11)
-        self.assertEqual(result["linked_moves_not_posted"][0]["state"], "draft")
-        self.assertIn(("company_id", "=", 7), valuation.calls[0]["domain"])
-        self.assertTrue(any("not proof" in item for item in result["limitations"]))
+        self.assertEqual(
+            result["potential_missing_journal_entries"][0]["stock_move_id"], 11
+        )
+        self.assertEqual(
+            result["linked_moves_not_posted"][0]["account_move_state"], "draft"
+        )
+        self.assertEqual(len(result["items"]), 2)
+        self.assertIn(("company_id", "=", 7), moves.calls[0]["domain"])
+        self.assertIn(("state", "=", "done"), moves.calls[0]["domain"])
+        self.assertIn(("product_id.valuation", "=", "real_time"), moves.calls[0]["domain"])
+        self.assertTrue(any("No monetary amounts" in item for item in result["limitations"]))
         self.assertFalse(any("total" in key for key in result))
 
     def test_sample_is_bounded_and_explicitly_truncated(self):
-        valuation = FakeModel(
-            fields={"company_id": {}, "account_move_id": {}, "create_date": {}},
+        moves = FakeModel(
+            fields=STOCK_MOVE_FIELDS,
             rows=[
-                {"id": 1, "account_move_id": False, "create_date": "2026-12-01"},
-                {"id": 2, "account_move_id": False, "create_date": "2026-12-02"},
+                FakeStockMove(1, "WH/IN/001", "Product A"),
+                FakeStockMove(2, "WH/IN/002", "Product B"),
             ],
         )
         env = FakeEnv(
-            {"stock.valuation.layer": valuation},
+            {"stock.move": moves},
             {"stock.group_stock_manager": True, "account.group_account_user": True},
         )
         result = diagnostics.diagnose_inventory_valuation(env, limit=1)
-        self.assertEqual(result["sampled_layers"], 1)
+        self.assertEqual(result["sampled_moves"], 1)
         self.assertTrue(result["sample_truncated"])
         self.assertTrue(any("truncated" in item for item in result["limitations"]))
-        self.assertEqual(valuation.calls[0]["limit"], 2)
+        self.assertEqual(moves.calls[0]["limit"], 2)
 
     def test_queue_diagnostics_are_admin_only_and_company_scoped(self):
-        queue = FakeModel(
+        queue = FakeQueueModel(
             fields={
                 "company_id": {},
                 "state": {},
@@ -167,7 +218,7 @@ class Odoo20DiagnosticTests(unittest.TestCase):
         self.assertEqual(len(result["items"][0]["name"]), 120)
 
     def test_queue_diagnostics_require_system_administrator(self):
-        queue = FakeModel(
+        queue = FakeQueueModel(
             fields={"company_id": {}, "state": {}},
             rows=[{"id": 1, "state": "failed"}],
         )
