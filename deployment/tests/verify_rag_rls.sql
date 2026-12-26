@@ -1,4 +1,4 @@
--- Run as the non-owner Odoo application role after applying the knowledge migration.
+-- Run as the dedicated non-owner MCP role after applying the knowledge migration.
 -- All rows are rolled back; this test never leaves sample content behind.
 BEGIN;
 
