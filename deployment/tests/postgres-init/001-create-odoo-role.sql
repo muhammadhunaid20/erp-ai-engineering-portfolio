@@ -6,3 +6,12 @@ CREATE ROLE odoo
     NOSUPERUSER
     NOCREATEROLE
     NOBYPASSRLS;
+
+-- MCP receives a separate, least-privilege login and never uses the Odoo DB owner.
+CREATE ROLE ai_rag_mcp
+    WITH LOGIN
+    PASSWORD 'ai-rag-runtime-test'
+    NOSUPERUSER
+    NOCREATEDB
+    NOCREATEROLE
+    NOBYPASSRLS;
