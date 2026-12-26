@@ -75,7 +75,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 
 ## Browser smoke test
 
-A non-destructive Playwright smoke harness is provided for the floating assistant. It checks the launcher and dialog on each configured backend path, accessible composer/log controls, Escape-to-close behavior, and layout bounds at a 375px viewport. It does not send chat messages or change ERP records.
+A non-destructive Playwright smoke harness is provided for the floating assistant. It checks the launcher and dialog on each configured backend path, accessible composer/log controls, automatic focus into the composer and restoration to the launcher, Escape-to-close behavior, and layout bounds at a 375px viewport. It does not send chat messages or change ERP records.
 
 Install the optional browser test dependency on a trusted test machine:
 
