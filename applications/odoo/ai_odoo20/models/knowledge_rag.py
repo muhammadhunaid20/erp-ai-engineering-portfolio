@@ -1,6 +1,7 @@
 """Odoo-side retrieval from the shared pgvector knowledge index."""
 import json
 import logging
+import math
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 
@@ -13,6 +14,10 @@ class KnowledgeRAGError(Exception):
 
 def search_knowledge(env, query, limit=4):
     """Search shared and current-company knowledge using Odoo's DB transaction."""
+    if not isinstance(query, str) or not query.strip() or len(query) > 4000:
+        raise KnowledgeRAGError("Knowledge query must contain 1-4000 characters.")
+    if not isinstance(limit, int) or not 1 <= limit <= 10:
+        raise KnowledgeRAGError("Knowledge result limit is invalid.")
     params = env["ir.config_parameter"].sudo()
     ollama_url = (
         params.get_param("ai_odoo20.rag_ollama_url")
@@ -41,11 +46,22 @@ def search_knowledge(env, query, limit=4):
     except (URLError, TimeoutError, ValueError, OSError) as exc:
         raise KnowledgeRAGError("Knowledge embedding service is unavailable.") from exc
 
-    vectors = result.get("embeddings", [])
-    if len(vectors) != 1 or len(vectors[0]) != 768:
+    if not isinstance(result, dict):
+        raise KnowledgeRAGError("Knowledge embedding response is invalid.")
+    vectors = result.get("embeddings")
+    if not isinstance(vectors, list) or len(vectors) != 1:
+        raise KnowledgeRAGError("Knowledge embedding response is invalid.")
+    values = vectors[0]
+    if not isinstance(values, list) or len(values) != 768:
         raise KnowledgeRAGError("Knowledge embedding dimensions are invalid.")
+    try:
+        numeric_values = [float(value) for value in values]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise KnowledgeRAGError("Knowledge embedding values are invalid.") from exc
+    if not all(math.isfinite(value) for value in numeric_values):
+        raise KnowledgeRAGError("Knowledge embedding values are invalid.")
 
-    vector = "[" + ",".join(str(float(v)) for v in vectors[0]) + "]"
+    vector = "[" + ",".join(str(value) for value in numeric_values) + "]"
     project_key = params.get_param("ai_odoo20.rag_project_key") or "project_a"
     company_id = env.company.id
 
