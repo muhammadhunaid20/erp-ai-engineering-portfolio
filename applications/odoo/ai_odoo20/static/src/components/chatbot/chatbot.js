@@ -50,7 +50,8 @@ export class AIOdoo20Chatbot extends Component {
     }
 
     startNewConversation() {
-        this.state.conversationId = crypto.randomUUID();
+        // The server creates the UUID on the first message; no browser crypto API required.
+        this.state.conversationId = null;
         this.state.messages = [{
             id: nextMessageId++,
             role: "assistant",
