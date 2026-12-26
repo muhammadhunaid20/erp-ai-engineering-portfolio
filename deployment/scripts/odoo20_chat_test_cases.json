@@ -3,7 +3,7 @@
   "notes": [
     "The runner sends live prompts to the authenticated /ai_odoo20/chat route.",
     "REVIEW/WARN are heuristic flags, not proof of semantic correctness.",
-    "Run the security case using an account that must not have payroll access.",
+    "Run the smoke suite with a least-privilege account and separately verify ACL/record-rule isolation using records that the account must not access.",
     "Never commit result files; responses can contain confidential ERP information."
   ],
   "acceptance": {
