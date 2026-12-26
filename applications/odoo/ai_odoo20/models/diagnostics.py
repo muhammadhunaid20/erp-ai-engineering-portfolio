@@ -5,7 +5,7 @@ not automated accounting conclusions or complete reconciliations.
 """
 
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 
 def diagnose_queue_jobs(env, limit=30, stuck_after_hours=1):
@@ -60,7 +60,7 @@ def diagnose_queue_jobs(env, limit=30, stuck_after_hours=1):
 
     truncated = len(rows) > limit
     rows = rows[:limit]
-    cutoff = datetime.utcnow() - timedelta(hours=stuck_after_hours)
+    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=stuck_after_hours)
     items = []
     for row in rows:
         state = row.get("state")
