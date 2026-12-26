@@ -88,6 +88,9 @@
 
                 <div class="o_ai_odoo20_chatbot_messages" role="log" aria-live="polite">
                     <p t-if="this.state.loadingHistory" role="status">Loading recent conversation…</p>
+                    <p t-if="this.state.historyTruncated" role="status" class="o_ai_odoo20_conversation_empty">
+                        Showing the latest 20 turns; earlier messages are not loaded.
+                    </p>
                     <t t-foreach="this.state.messages" t-as="message" t-key="message.id">
                         <div t-att-class="'o_ai_odoo20_message o_ai_odoo20_message_' + message.role">
                             <div class="o_ai_odoo20_message_bubble">
