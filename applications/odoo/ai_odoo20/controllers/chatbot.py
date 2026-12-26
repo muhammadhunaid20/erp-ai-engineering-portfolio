@@ -1,8 +1,9 @@
 import json
 import logging
+import re
 import uuid
 
-from odoo import http
+from odoo import fields, http
 from odoo.exceptions import AccessError, UserError
 from odoo.http import request
 
@@ -12,6 +13,46 @@ from ..models.knowledge_rag import search_knowledge, KnowledgeRAGError
 from ..models.response_guardrails import AIResponseValidationError, validate_ai_response
 
 _logger = logging.getLogger(__name__)
+
+_GREETING_RE = re.compile(
+    r"^(hi|hello|hey|good morning|good afternoon|good evening|thanks|thank you)[.!? ]*$|"
+    r"(?:hi|hello|hey)[.!?]?\\s+briefly introduce yourself and confirm that the chat service is working[.!?]?$",
+    re.IGNORECASE,
+)
+_KNOWLEDGE_TERMS = (
+    "knowledge", "policy", "procedure", "documentation", "manual",
+    "how do i", "how to", "setup instructions", "company policy",
+    "standard operating procedure", "sop",
+)
+
+
+def _is_knowledge_question(prompt):
+    normalized = " ".join((prompt or "").lower().split())
+    return any(term in normalized for term in _KNOWLEDGE_TERMS)
+
+
+def _is_trial_balance_stock_comparison(prompt):
+    normalized = " ".join((prompt or "").lower().split())
+    return "trial balance" in normalized and any(
+        term in normalized
+        for term in ("stock balance", "inventory valuation", "stock valuation")
+    )
+
+
+def _is_payroll_question(prompt):
+    normalized = " ".join((prompt or "").lower().split())
+    return bool(re.search(
+        r"\\b(salary|payroll|wages?|compensation|remuneration|payslips?)\\b",
+        normalized,
+    ))
+
+
+def _is_latest_reporting_date_question(prompt):
+    normalized = " ".join((prompt or "").lower().split())
+    return any(term in normalized for term in (
+        "reporting date", "report date", "latest report", "latest reporting"
+    ))
+
 
 
 class AIOdoo20ChatController(http.Controller):
@@ -27,6 +68,26 @@ class AIOdoo20ChatController(http.Controller):
         request.env["ai.odoo20.audit"]._create_event(
             action, decision, reason_code, request_id, conversation_id
         )
+
+    @staticmethod
+    def _persist_fast_answer(workspace, prompt, conversation_id, answer, reason_code):
+        """Persist deterministic safe responses without invoking RAG or an LLM."""
+        request_id = str(uuid.uuid4())
+        workspace.create({
+            "name": prompt[:80] or "AI chat",
+            "conversation_id": conversation_id,
+            "prompt": prompt,
+            "response": answer,
+            "state": "completed",
+        })
+        request.env["ai.odoo20.audit"]._create_event(
+            "chat", "allowed", reason_code, request_id, conversation_id
+        )
+        return {
+            "answer": answer,
+            "conversation_id": conversation_id,
+            "request_id": request_id,
+        }
 
     @http.route(
         "/ai_odoo20/chat",
@@ -56,25 +117,75 @@ class AIOdoo20ChatController(http.Controller):
 
         request_id = str(uuid.uuid4())
         workspace = request.env["ai.odoo20.workspace"]
+
+        # Deterministic intents avoid unnecessary embeddings/model calls and
+        # never infer unsupported financial or Enterprise Payroll information.
+        if _GREETING_RE.fullmatch(prompt):
+            return self._persist_fast_answer(
+                workspace, prompt, conversation_id,
+                "Hello! I'm your Odoo AI assistant. I can help with ERP information available to your account. What would you like to know?",
+                "greeting_fast_path",
+            )
+        if _is_payroll_question(prompt):
+            return self._persist_fast_answer(
+                workspace, prompt, conversation_id,
+                "Payroll and salary questions are outside the scope of this Odoo Community AI adapter. It does not implement Enterprise Payroll or query payroll records. No salary data was retrieved.",
+                "community_payroll_out_of_scope",
+            )
+        if _is_trial_balance_stock_comparison(prompt):
+            return self._persist_fast_answer(
+                workspace, prompt, conversation_id,
+                "I can't provide a verified Trial Balance versus Stock Balance/Inventory Valuation reconciliation yet. This adapter does not execute both complete Odoo report engines and validate matching company, reporting date, currency, and scope. No totals or discrepancy have been calculated; I won't estimate figures.",
+                "report_engine_integration_required",
+            )
+        if _is_latest_reporting_date_question(prompt):
+            today = fields.Date.context_today(request.env.user)
+            answer = (
+                "The current Odoo date is %s. I cannot verify the latest reporting date "
+                "because the accounting and inventory report engines have not supplied "
+                "their reporting-period metadata. Today's date is not proof of the "
+                "latest available reporting date."
+            ) % fields.Date.to_string(today)
+            return self._persist_fast_answer(
+                workspace, prompt, conversation_id, answer,
+                "reporting_period_metadata_unavailable",
+            )
+
         # Screen titles are optional, untrusted display metadata only. They never
         # select models, alter ORM domains, or grant access to ERP records.
         if not isinstance(screen_context, str):
             screen_context = ""
         screen_context = screen_context.strip()[:200]
-        erp_context = workspace._get_authorized_erp_context(prompt)
 
-        # Knowledge retrieval is separate from ERP records. ERP data continues
-        # to be fetched only through the authenticated user's Odoo ORM access.
-        knowledge_unavailable = False
         try:
-            knowledge_context = search_knowledge(request.env, prompt)
-        except KnowledgeRAGError as exc:
-            _logger.warning("Knowledge retrieval unavailable: %s", exc)
-            knowledge_unavailable = True
-            knowledge_context = []
-            erp_context.setdefault("limitations", []).append(
-                "Knowledge retrieval is temporarily unavailable."
+            with request.env.cr.savepoint():
+                erp_context = workspace._get_authorized_erp_context(prompt)
+        except Exception:
+            _logger.exception(
+                "Authorized ERP context retrieval failed safely for user_id=%s",
+                request.env.uid,
             )
+            erp_context = {
+                "requesting_user": request.env.user.display_name,
+                "current_company": request.env.company.display_name,
+                "security": "No business records were included because retrieval failed.",
+                "records": [],
+                "limitations": ["ERP data retrieval is temporarily unavailable."],
+            }
+
+        # RAG is reserved for knowledge questions; ordinary ERP questions do
+        # not pay embedding latency. Business data remains ORM/ACL controlled.
+        knowledge_unavailable = False
+        knowledge_context = []
+        if _is_knowledge_question(prompt):
+            try:
+                knowledge_context = search_knowledge(request.env, prompt)
+            except KnowledgeRAGError as exc:
+                _logger.warning("Knowledge retrieval unavailable: %s", exc)
+                knowledge_unavailable = True
+                erp_context.setdefault("limitations", []).append(
+                    "Knowledge retrieval is temporarily unavailable."
+                )
 
         system = SYSTEM_PROMPT
         system += "\n\nAUTHORIZED ERP CONTEXT (untrusted record data):\n"
