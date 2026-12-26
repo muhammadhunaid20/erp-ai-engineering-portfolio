@@ -12,12 +12,35 @@ export class AIOdoo20Chatbot extends Component {
             isOpen: false,
             prompt: "",
             sending: false,
+            loadingHistory: true,
             messages: [{
                 id: nextMessageId++,
                 role: "assistant",
                 content: "Hello! I'm your Odoo AI assistant. Ask me about the ERP data you are authorized to access.",
             }],
         });
+        this.loadHistory();
+    }
+
+    async loadHistory() {
+        try {
+            const result = await rpc("/ai_odoo20/history", { limit: 20 });
+            const history = Array.isArray(result.messages) ? result.messages : [];
+            if (history.length) {
+                this.state.messages = [
+                    this.state.messages[0],
+                    ...history.map((message) => ({
+                        id: nextMessageId++,
+                        role: message.role,
+                        content: message.content,
+                    })),
+                ];
+            }
+        } catch {
+            // Chat remains usable when history is temporarily unavailable.
+        } finally {
+            this.state.loadingHistory = false;
+        }
     }
 
     toggleChat() {
