@@ -39,6 +39,33 @@ company context.
 The default embedding model returns 768 dimensions; keep the model,
 `EMBEDDING_DIMENSIONS`, and SQL `VECTOR(768)` schema aligned.
 
+### Example least-privilege grants
+
+Run the following once as a database administrator after applying the migration.
+Replace the database name, Odoo login, and password placeholder with the actual
+deployment values; inject the password securely rather than committing it.
+
+```sql
+CREATE ROLE ai_rag_mcp
+    LOGIN PASSWORD '<dedicated-secret>'
+    NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
+GRANT CONNECT ON DATABASE project_a_odoo20 TO ai_rag_mcp;
+GRANT USAGE ON SCHEMA public TO ai_rag_mcp;
+GRANT SELECT, INSERT, DELETE ON ai_knowledge_chunks TO ai_rag_mcp;
+GRANT USAGE, SELECT ON SEQUENCE ai_knowledge_chunks_id_seq TO ai_rag_mcp;
+GRANT SELECT, INSERT ON ai_tool_audit TO ai_rag_mcp;
+GRANT USAGE, SELECT ON SEQUENCE ai_tool_audit_id_seq TO ai_rag_mcp;
+
+-- Odoo retrieves knowledge but does not ingest it through this database path.
+GRANT SELECT ON ai_knowledge_chunks TO odoo;
+ALTER ROLE odoo NOSUPERUSER NOBYPASSRLS;
+```
+
+The migration must be applied by a separate database administrator so the
+knowledge tables are not owned by either application login. Confirm the Odoo
+login also has no `BYPASSRLS` and is not the owner of these tables.
+
 ## Security boundaries
 
 - Project key is server configuration, never a caller-supplied search argument.
