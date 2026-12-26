@@ -8,6 +8,7 @@ DECLARE
     can_bypass BOOLEAN;
     odoo_is_superuser BOOLEAN;
     odoo_can_bypass BOOLEAN;
+    knowledge_owner TEXT;
     visible_count INTEGER;
 BEGIN
     SELECT rolsuper, rolbypassrls
@@ -19,12 +20,20 @@ BEGIN
         RAISE EXCEPTION 'MCP application role must not be superuser or BYPASSRLS';
     END IF;
 
+    SELECT tableowner INTO knowledge_owner
+      FROM pg_tables
+     WHERE schemaname = 'public' AND tablename = 'ai_knowledge_chunks';
+    IF knowledge_owner = current_user THEN
+        RAISE EXCEPTION 'MCP application role must not own the knowledge table';
+    END IF;
+
     SELECT rolsuper, rolbypassrls
       INTO odoo_is_superuser, odoo_can_bypass
       FROM pg_roles
      WHERE rolname = 'odoo';
 
     IF odoo_is_superuser OR odoo_can_bypass
+       OR knowledge_owner = 'odoo'
        OR NOT has_table_privilege('odoo', 'ai_knowledge_chunks', 'SELECT')
        OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'INSERT')
        OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'DELETE') THEN
