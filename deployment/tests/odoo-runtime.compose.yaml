@@ -36,7 +36,7 @@ services:
       - --db_user=odoo
       - --db_password=odoo-runtime-test
       - --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons
-      - --init=${ODOO_ADDON:-ai_odoo20}
+      - --init=${ODOO_INIT_MODULES:-ai_odoo20}
       - --test-enable
       - --test-tags=/${ODOO_ADDON:-ai_odoo20}
       - --stop-after-init
