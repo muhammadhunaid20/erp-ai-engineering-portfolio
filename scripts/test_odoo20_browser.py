@@ -13,10 +13,6 @@ import os
 import sys
 from urllib.parse import urljoin, urlparse
 
-from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
-from playwright.sync_api import sync_playwright
-
-
 def required(name):
     value = os.getenv(name, "").strip()
     if not value:
@@ -49,6 +45,12 @@ def assert_visible(locator, description):
 
 
 def main():
+    try:
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+        from playwright.sync_api import sync_playwright
+    except ImportError as exc:
+        raise RuntimeError("Install Playwright and Chromium using the instructions in this script") from exc
+
     base_url = required("ODOO20_BROWSER_URL").rstrip("/")
     login = required("ODOO20_BROWSER_LOGIN")
     password = required("ODOO20_BROWSER_PASSWORD")
