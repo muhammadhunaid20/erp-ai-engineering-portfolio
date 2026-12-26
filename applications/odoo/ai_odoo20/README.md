@@ -73,9 +73,33 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - CI applies the RAG schema as a separate database administrator and verifies RLS with a non-owner MCP role, including cross-company, cross-project, approved-shared and audit isolation. Production database credentials and role grants still need to be configured and verified in the target deployment. The disposable Odoo 20 runtime job also exercises in-place addon upgrade, uninstall, and clean reinstall; uninstall removes addon-owned workspace/audit records, so back up the ERP database before removing the addon. The shared RAG schema is external to the addon and is verified to remain present. The same CI job creates a PostgreSQL custom-format backup, restores it into a separate rollback database, and verifies that pre-upgrade workspace data and the shared RAG schema are recoverable.
 - Production readiness and Enterprise compatibility are not certified.
 
+## Browser smoke test
+
+A non-destructive Playwright smoke harness is provided for the floating assistant. It checks the launcher and dialog on each configured backend path, accessible composer/log controls, Escape-to-close behavior, and layout bounds at a 375px viewport. It does not send chat messages or change ERP records.
+
+Install the optional browser test dependency on a trusted test machine:
+
+```bash
+python3 -m pip install playwright
+python3 -m playwright install chromium
+```
+
+Set credentials in the private shell environment (never commit them or paste them into chat), then run:
+
+```bash
+export ODOO20_BROWSER_URL="http://localhost:8069"
+export ODOO20_BROWSER_LOGIN="your-non-admin-test-user"
+read -s ODOO20_BROWSER_PASSWORD
+export ODOO20_BROWSER_PASSWORD
+python3 scripts/test_odoo20_browser.py
+unset ODOO20_BROWSER_PASSWORD
+```
+
+Optionally set `ODOO20_BROWSER_PATHS` to comma-separated same-origin backend paths, for example `/web,/web#action=123`. Use a dedicated non-production internal user with the addon installed. The script performs UI-only checks and does not verify provider inference, ACL correctness, or production deployment configuration. Browser results must be saved as release evidence after execution.
+
 ## Verification
 
-The Milestone 1 CI installs this addon into a disposable Odoo 20 database only. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing.
+The Milestone 1 CI installs this addon into a disposable Odoo 20 database only. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing. The optional browser harness preflight is unit-tested in CI; the real browser run remains an operator acceptance step.
 
 ## Status
 
