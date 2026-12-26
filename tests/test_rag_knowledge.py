@@ -12,6 +12,41 @@ SPEC.loader.exec_module(rag)
 
 
 class ChunkingTests(unittest.TestCase):
+    def test_embedding_response_must_be_an_object_with_finite_vectors(self):
+        class Response:
+            def __init__(self, payload): self.payload = payload
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self): return self.payload
+
+        cases = [
+            b"[]",
+            b"{",
+            __import__("json").dumps({"embeddings": [[0.0] * (rag.EMBEDDING_DIMENSIONS - 1)]}).encode(),
+            __import__("json").dumps({"embeddings": [[float("nan")] * rag.EMBEDDING_DIMENSIONS]}).encode(),
+            __import__("json").dumps({"embeddings": [[True] * rag.EMBEDDING_DIMENSIONS]}).encode(),
+        ]
+        for payload in cases:
+            with self.subTest(payload=payload[:20]), patch.object(
+                rag, "urlopen", return_value=Response(payload)
+            ), self.assertRaises(RuntimeError):
+                rag.embed_texts(["policy"])
+
+    def test_search_rejects_unbounded_or_invalid_inputs(self):
+        class Connection:
+            def cursor(self):
+                raise AssertionError("Invalid input must be rejected before database access")
+        conn = Connection()
+        for kwargs in (
+            {"project_key": "", "query": "policy"},
+            {"project_key": "p1", "query": " "},
+            {"project_key": "p1", "query": "x" * 4001},
+            {"project_key": "p1", "query": "policy", "limit": True},
+            {"project_key": "p1", "query": "policy", "company_id": 0},
+        ):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                rag.search_knowledge(conn, **kwargs)
+
     def test_empty_and_whitespace_return_no_chunks(self):
         self.assertEqual(rag.chunk_text("  \n "), [])
 
