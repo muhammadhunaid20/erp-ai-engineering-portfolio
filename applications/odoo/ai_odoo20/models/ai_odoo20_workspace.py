@@ -175,6 +175,7 @@ class AIOdoo20Workspace(models.Model):
         result = {
             "requesting_user": self.env.user.display_name,
             "current_company": self.env.company.display_name,
+            "accessible_companies": self.env.companies.mapped("display_name"),
             "security": "Records were read without sudo and are limited by user permissions, record rules and allowed companies.",
             "records": [],
             "limitations": [],
