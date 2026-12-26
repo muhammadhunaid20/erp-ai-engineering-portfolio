@@ -12,7 +12,7 @@ class KnowledgeRAGError(Exception):
 
 
 def search_knowledge(env, query, limit=4):
-    """Search shared and current-company knowledge using Odoo's DB transaction."""
+    """Search project/company-scoped knowledge without poisoning Odoo's transaction."""
     params = env["ir.config_parameter"].sudo()
     ollama_url = (
         params.get_param("ai_odoo20.rag_ollama_url")
@@ -50,26 +50,31 @@ def search_knowledge(env, query, limit=4):
     company_id = env.company.id
 
     try:
-        env.cr.execute(
-            """
-            SELECT set_config('app.project_key', %s, true),
-                   set_config('app.company_id', %s, true)
-            """,
-            (project_key, str(company_id)),
-        )
-        env.cr.execute(
-            """
-            SELECT source, content,
-                   1 - (embedding <=> %s::vector) AS similarity
-            FROM ai_knowledge_chunks
-            WHERE project_key = %s
-              AND (company_id IS NULL OR company_id = %s)
-            ORDER BY embedding <=> %s::vector
-            LIMIT %s
-            """,
-            (vector, project_key, company_id, vector, limit),
-        )
-        rows = env.cr.fetchall()
+        # A failed optional RAG query must roll back only its own work. Without
+        # this savepoint PostgreSQL marks the whole Odoo request transaction as
+        # aborted, causing unrelated ORM operations (including provider config)
+        # to fail even though the controller intends to fall back gracefully.
+        with env.cr.savepoint():
+            env.cr.execute(
+                """
+                SELECT set_config('app.project_key', %s, true),
+                       set_config('app.company_id', %s, true)
+                """,
+                (project_key, str(company_id)),
+            )
+            env.cr.execute(
+                """
+                SELECT source, content,
+                       1 - (embedding <=> %s::vector) AS similarity
+                FROM ai_knowledge_chunks
+                WHERE project_key = %s
+                  AND (company_id IS NULL OR company_id = %s)
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+                """,
+                (vector, project_key, company_id, vector, max(1, min(int(limit), 20))),
+            )
+            rows = env.cr.fetchall()
     except Exception as exc:
         _logger.exception("Odoo knowledge retrieval failed")
         raise KnowledgeRAGError("Knowledge database retrieval failed.") from exc
