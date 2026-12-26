@@ -7,8 +7,10 @@
 - Previous `develop` baseline: `7a06e4a515c113478f3972ad2e5b71257b14bf2d`.
 - Previous addon version: `20.0.1.7.0`.
 - Milestone 1 addon version: `20.0.1.8.0`.
-- Verified feature revision: `a44037c11b8829de92af176ca623c0f290a0eca9`.
-- Verification run: [GitHub Actions run #605](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51885256569).
+- Latest reviewed feature revision: `cf47056d515e15eb031a56b1aadea03f681b9cf1`.
+- Earlier detailed lifecycle/RLS evidence revision: `a44037c11b8829de92af176ca623c0f290a0eca9`.
+- Latest verification run: [GitHub Actions run #606](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51885735275).
+- Earlier detailed lifecycle/RLS evidence run: [GitHub Actions run #605](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51885256569).
 - Pull request: [#18 — Milestone 1: Odoo 20 chat history and security](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18).
 
 ## Automated verification — passed
@@ -58,6 +60,6 @@ These items must not be represented as completed solely because the code and CI 
 
 ## Release status
 
-The automated repository, Odoo 20 runtime, upgrade/uninstall/rollback, shared deployment, and RLS checks passed on the revision above. The remaining acceptance evidence is listed explicitly rather than being treated as complete.
+The latest CI run (#606) passed on `cf47056d515e15eb031a56b1aadea03f681b9cf1`: all five jobs succeeded, including 67 Python tests on Python 3.10, 3.11, and 3.12, Odoo 20 runtime installation/framework tests, lifecycle and PostgreSQL RLS verification, shared Compose validation, and MCP image smoke tests. The earlier run (#605) remains the detailed recorded evidence for the upgrade/uninstall/rollback and RLS test counts. The latest run did **not** execute the live model evaluation dataset or a browser-driven UI test; those remain open. The remaining acceptance evidence is listed explicitly rather than being treated as complete.
 
 PR #18 remains a draft and has not been merged into `develop` or `main`. No Odoo 19 or ERPNext adapter implementation or validation is included in this milestone.
