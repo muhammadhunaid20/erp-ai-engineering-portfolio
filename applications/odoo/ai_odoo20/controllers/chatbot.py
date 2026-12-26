@@ -72,6 +72,9 @@ class AIOdoo20ChatController(http.Controller):
             return {"error": "Please enter a question."}
         if len(prompt) > 4000:
             return {"error": "Please keep each message under 4,000 characters."}
+        if not isinstance(screen_context, str):
+            screen_context = ""
+        screen_context = " ".join(screen_context.split())[:160]
 
         # Small talk must not invoke embeddings or a remote LLM. This also
         # prevents an optional RAG outage from turning a greeting into a
@@ -152,6 +155,15 @@ class AIOdoo20ChatController(http.Controller):
                 "records": [],
                 "limitations": ["ERP data retrieval is temporarily unavailable."],
             }
+
+        # The browser supplies only a short page label. Treat it as untrusted
+        # descriptive context; it never changes the user's permissions or the
+        # server-side company/record scope.
+        if screen_context:
+            erp_context["screen_context"] = screen_context
+            erp_context.setdefault("limitations", []).append(
+                "The screen label is descriptive UI context, not verified report filters or record access."
+            )
 
         # RAG is for knowledge/document questions, not greetings or routine
         # operational queries. Avoid a remote embedding round-trip for every
