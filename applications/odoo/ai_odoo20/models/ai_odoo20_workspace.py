@@ -188,7 +188,7 @@ class AIOdoo20Workspace(models.Model):
             if any(
                 keyword in question_text
                 if " " in keyword
-                else bool(re.search(r"\\b{}\\b".format(re.escape(keyword)), question_text))
+                else bool(re.search(r"\b{}\b".format(re.escape(keyword)), question_text))
                 for keyword in route["keywords"]
             )
         ]
