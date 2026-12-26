@@ -45,6 +45,10 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 
 ## Current implementation
 
+- Floating chatbot launcher and panel registered in the backend main-components registry.
+- Authenticated chat and history JSON-RPC endpoints; the history endpoint never elevates privileges.
+- Completed chat turns persisted in the private workspace model.
+
 - AI Workspace and chatbot interface/backend endpoint.
 - Administrator-only AI Setup screen.
 - Provider selection, model, endpoint, and API-key configuration.
@@ -60,9 +64,14 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Do not expose an unauthenticated Ollama endpoint to the public internet.
 - Production database roles, RLS policies, and cross-company isolation require independent hardening and adversarial tests.
 - Validate model/field allowlists, record rules, and multi-company behavior with representative non-admin users.
-- Chat messages are held in browser state and are not persisted as conversation history; responses are non-streaming.
+- Completed chatbot turns are persisted in private AI workspace records and recent history is loaded for the authenticated user. History access is subject to the workspace ACL and company domain; verify this with representative multi-user and multi-company fixtures before production.
+- Responses are non-streaming. The chatbot stores prompts and generated responses in the Odoo database; apply the organization's retention, backup, and privacy policies.
 - End-to-end runtime behavior and security isolation require live verification.
 - Production readiness and Enterprise compatibility are not certified.
+
+## Verification
+
+The repository CI installs this addon into disposable Odoo 20 and Odoo 19 databases. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing.
 
 ## Status
 
