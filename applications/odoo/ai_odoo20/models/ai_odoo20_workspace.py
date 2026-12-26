@@ -64,7 +64,7 @@ MODEL_ROUTES = {
                    "partner_id", "user_id", "company_id"],
     },
     "inventory": {
-        "keywords": ["inventory", "stock", "warehouse", "product", "quantity",
+        "keywords": ["inventory", "stock", "stock balance", "warehouse", "product", "quantity",
                      "picking", "delivery", "receipt", "reordering", "wms"],
         "group": "stock.group_stock_user",
         "models": ["stock.quant", "stock.picking", "stock.move", "stock.valuation.layer", "product.product"],
