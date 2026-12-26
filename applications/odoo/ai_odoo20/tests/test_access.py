@@ -112,9 +112,11 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertFalse(self.user_a.has_group("base.group_system"))
 
     def test_provider_setup_action_rejects_non_administrators(self):
-        settings = self.env["res.config.settings"].with_user(self.user_a).create({})
+        # Create as the test administrator, then invoke the action as a normal user
+        # so the explicit method-level group check is exercised.
+        settings = self.env["res.config.settings"].create({})
         with self.assertRaises(AccessError):
-            settings.action_ai_odoo20_test_connection()
+            settings.with_user(self.user_a).action_ai_odoo20_test_connection()
 
     def test_conversation_ids_are_unique_and_turns_can_be_deleted(self):
         workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
