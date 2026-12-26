@@ -18,13 +18,9 @@ class AIOdoo20ChatController(http.Controller):
     @staticmethod
     def _audit_event(action, decision, reason_code, request_id, conversation_id=None):
         """Record decision metadata only; never persist prompts, answers or secrets."""
-        request.env["ai.odoo20.audit"].create({
-            "action": action,
-            "decision": decision,
-            "reason_code": reason_code,
-            "request_id": request_id,
-            "conversation_id": conversation_id,
-        })
+        request.env["ai.odoo20.audit"]._create_event(
+            action, decision, reason_code, request_id, conversation_id
+        )
 
     @http.route(
         "/ai_odoo20/chat",
