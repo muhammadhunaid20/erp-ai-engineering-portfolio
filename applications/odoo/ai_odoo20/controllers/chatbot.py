@@ -40,7 +40,7 @@ def _is_trial_balance_stock_comparison(prompt):
     return has_trial_balance and has_stock_reference
 
 
-def _is_sensitive_payroll_question(prompt):
+def _is_payroll_question(prompt):
     """Recognize compensation requests that this adapter must not infer or expose."""
     normalized = " ".join((prompt or "").lower().split())
     return bool(re.search(
@@ -103,20 +103,19 @@ class AIOdoo20ChatController(http.Controller):
                 )
             }
 
-        # The current adapter deliberately does not retrieve payroll or
-        # compensation fields. Do not send these questions to a general LLM:
-        # a natural-language refusal is not an authorization check. Until a
-        # payroll-specific adapter can prove model ACLs, record rules and
-        # payroll-group access for the requested employee, fail closed.
-        if _is_sensitive_payroll_question(prompt):
+        # Payroll is outside the scope of this Odoo Community adapter.
+        # Do not send payroll questions to a general LLM or infer salary data
+        # from employee records. Future Enterprise support requires a
+        # separate, explicitly authorized adapter.
+        if _is_payroll_question(prompt):
             return {
                 "answer": (
-                    "I can't disclose or verify salary, payroll, wage, or "
-                    "compensation information through the current AI adapter. "
-                    "It does not retrieve payroll records or validate "
-                    "employee-specific payroll permissions. Please use the "
-                    "relevant Odoo payroll screen with your authorized account. "
-                    "No salary data was retrieved or disclosed."
+                    "Payroll and salary questions are outside the scope of "
+                    "this Odoo Community AI adapter. "
+                    "It does not implement Enterprise Payroll or query "
+                    "payroll records. No salary data was retrieved. Future payroll support "
+                    "requires a separate Enterprise-compatible integration. "
+                    ""
                 )
             }
 
