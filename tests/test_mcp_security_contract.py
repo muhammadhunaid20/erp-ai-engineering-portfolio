@@ -16,7 +16,8 @@ class MCPBoundaryTests(unittest.TestCase):
     def test_knowledge_search_is_project_and_company_scoped(self):
         source = (ROOT / "ai-platform/mcp/knowledge.py").read_text()
         self.assertIn("WHERE project_key=%s", source)
-        self.assertIn("company_id IS NULL OR company_id IS NOT DISTINCT FROM %s", source)
+        self.assertIn("company_id IS NULL AND shared_approved IS TRUE", source)
+        self.assertIn("company_id = %s AND %s IS NOT NULL", source)
         self.assertIn("limit must be between 1 and 20", source)
 
     def test_audit_schema_and_smoke_dataset_exist(self):
@@ -25,7 +26,11 @@ class MCPBoundaryTests(unittest.TestCase):
         self.assertIn("CREATE TABLE IF NOT EXISTS ai_tool_audit", migration)
         self.assertIn("ENABLE ROW LEVEL SECURITY", migration)
         self.assertIn("FORCE ROW LEVEL SECURITY", migration)
+        self.assertIn("shared_approved BOOLEAN NOT NULL DEFAULT FALSE", migration)
         self.assertIn("current_setting('app.project_key', true)", migration)
+        server = (ROOT / "ai-platform/mcp/server.py").read_text()
+        self.assertIn("RAG_SHARED_INGEST_APPROVED", server)
+        self.assertIn("Shared knowledge ingestion requires explicit administrator approval", server)
         self.assertTrue(dataset.exists())
         self.assertGreaterEqual(len(dataset.read_text().splitlines()), 5)
 
