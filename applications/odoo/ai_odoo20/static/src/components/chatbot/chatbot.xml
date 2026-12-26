@@ -30,6 +30,8 @@
                             type="button"
                             class="o_ai_odoo20_chatbot_action"
                             aria-label="Show recent conversations"
+                            t-att-aria-expanded="this.state.showHistory"
+                            aria-controls="o_ai_odoo20_conversation_history"
                             t-att-disabled="this.state.sending || this.state.loadingHistory"
                             title="Recent conversations"
                             t-on-click="() => this.toggleHistory()">
@@ -63,7 +65,7 @@
                     </div>
                 </header>
 
-                <div t-if="this.state.showHistory" class="o_ai_odoo20_conversation_history" role="region" aria-label="Recent conversations">
+                <div t-if="this.state.showHistory" id="o_ai_odoo20_conversation_history" class="o_ai_odoo20_conversation_history" role="region" aria-label="Recent conversations">
                     <p t-if="!this.state.conversations.length" class="o_ai_odoo20_conversation_empty">
                         No saved conversations yet.
                     </p>
