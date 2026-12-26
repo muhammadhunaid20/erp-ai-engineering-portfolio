@@ -34,7 +34,6 @@ jobs:
           tests/test_mcp_security_contract.py
           tests/test_rag_knowledge.py
           tests/test_odoo20_evaluation_adapter.py
-          tests/test_odoo20_evaluation_adapter.py
       - name: Check installed dependency consistency
         run: python -m pip check
       - name: Compile Odoo 20 and shared AI service Python source
@@ -46,6 +45,7 @@ jobs:
           tests/test_evaluation_runner.py
           tests/test_mcp_security_contract.py
           tests/test_rag_knowledge.py
+          tests/test_odoo20_evaluation_adapter.py
 
   odoo20-runtime-validation:
     runs-on: ubuntu-latest
