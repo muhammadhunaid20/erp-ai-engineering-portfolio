@@ -66,7 +66,7 @@ class AIOdoo20Audit(models.Model):
         """Create an immutable event as the caller; never accept caller-supplied identity."""
         if not self.env.user.has_group("base.group_user"):
             raise AccessError(_("Only authenticated internal users can generate AI audit events."))
-        if action not in {"chat", "history_read", "conversation_delete"}:
+        if action not in {"chat", "history_read", "conversation_delete", "provider_test"}:
             raise ValidationError(_("Unsupported AI audit action."))
         if decision not in {"allowed", "denied", "error"}:
             raise ValidationError(_("Unsupported AI audit decision."))
