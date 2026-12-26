@@ -67,6 +67,21 @@ class TestAIWorkspaceAccess(TransactionCase):
                     for item in context["limitations"]
                 ))
 
+    def test_ai_audit_is_metadata_only_and_admin_restricted(self):
+        audit_model = self.env["ai.odoo20.audit"]
+        audit = audit_model.sudo().create({
+            "request_id": "audit-test-request",
+            "user_id": self.user_a.id,
+            "company_id": self.env.company.id,
+            "event_type": "erp_chat",
+            "status": "success",
+            "duration_ms": 12,
+        })
+        self.assertNotIn("prompt", audit._fields)
+        self.assertNotIn("response", audit._fields)
+        with self.assertRaises(AccessError):
+            audit_model.with_user(self.user_a).search([("id", "=", audit.id)])
+
     def test_unconfigured_provider_is_not_silently_ollama(self):
         # Fresh CI database has no provider parameters. Verify the safe default.
         workspace = self.env["ai.odoo20.workspace"]
