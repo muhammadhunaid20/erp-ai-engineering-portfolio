@@ -97,6 +97,10 @@ def get_client():
         raise Odoo20EvaluationError(
             "Set ODOO20_EVAL_URL, ODOO20_EVAL_DB, ODOO20_EVAL_LOGIN and ODOO20_EVAL_PASSWORD"
         )
+    if os.getenv("ODOO20_EVAL_FIXTURES_READY", "").lower() != "true":
+        raise Odoo20EvaluationError(
+            "Set ODOO20_EVAL_FIXTURES_READY=true only after seeding the documented isolated evaluation fixtures"
+        )
     try:
         timeout = int(os.getenv("ODOO20_EVAL_TIMEOUT", "45"))
     except ValueError as exc:
