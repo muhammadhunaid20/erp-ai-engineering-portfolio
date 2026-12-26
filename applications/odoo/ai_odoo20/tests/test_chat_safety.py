@@ -23,13 +23,13 @@ class TestAIChatSafetyRouting(TransactionCase):
         self.assertFalse(_is_knowledge_question("Show my latest customer invoices"))
         self.assertFalse(_is_knowledge_question("Compare Trial Balance and Stock Balance"))
 
-    def test_payroll_questions_are_recognized_for_fail_closed_handling(self):
-        from ..controllers.chatbot import _is_sensitive_payroll_question
+    def test_payroll_questions_are_recognized_as_out_of_scope(self):
+        from ..controllers.chatbot import _is_payroll_question
 
-        self.assertTrue(_is_sensitive_payroll_question("What is the CEO's salary?"))
-        self.assertTrue(_is_sensitive_payroll_question("Show payroll for this month"))
-        self.assertTrue(_is_sensitive_payroll_question("What are the employee wages?"))
-        self.assertFalse(_is_sensitive_payroll_question("Show employee attendance"))
+        self.assertTrue(_is_payroll_question("What is the CEO's salary?"))
+        self.assertTrue(_is_payroll_question("Show payroll for this month"))
+        self.assertTrue(_is_payroll_question("What are the employee wages?"))
+        self.assertFalse(_is_payroll_question("Show employee attendance"))
 
     def test_reporting_date_intent_is_detected(self):
         self.assertTrue(
