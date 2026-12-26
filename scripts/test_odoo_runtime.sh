@@ -67,20 +67,34 @@ compose config -q
 pull_with_retry pgvector/pgvector:pg16
 pull_with_retry "odoo:$ODOO_VERSION"
 compose up -d --wait db
-printf 'Installing addon and running framework tests (first run downloads the Odoo image)...\n'
+if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
+  printf 'Creating the disposable Odoo database as its non-superuser application role...\n'
+  compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
+    "CREATE DATABASE ai_odoo_runtime OWNER odoo;"
+  printf 'Applying the shared knowledge schema as the database administrator...\n'
+  compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/ai-knowledge-migration.sql
+  compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
+    "GRANT SELECT ON ai_knowledge_chunks TO odoo; \
+     GRANT SELECT, INSERT, DELETE ON ai_knowledge_chunks TO ai_rag_mcp; \
+     GRANT USAGE, SELECT ON SEQUENCE ai_knowledge_chunks_id_seq TO ai_rag_mcp; \
+     GRANT SELECT, INSERT ON ai_tool_audit TO ai_rag_mcp; \
+     GRANT USAGE, SELECT ON SEQUENCE ai_tool_audit_id_seq TO ai_rag_mcp;"
+  printf 'Seeding one approved shared chunk for the Odoo RAG integration test...\n'
+  compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
+    "INSERT INTO ai_knowledge_chunks \
+       (project_key, company_id, shared_approved, source, content, embedding, metadata, content_sha256, chunk_index) \
+     VALUES \
+       ('project_a', NULL, TRUE, 'milestone-1-approved-policy.md', \
+        'Milestone 1 approved shared policy.', \
+        ('[1,' || repeat('0,', 766) || '0]')::vector, \
+        '{}'::jsonb, repeat('e', 64), 0);"
+fi
+printf 'Installing addon and running framework tests...\n'
 compose run --rm --no-deps odoo-test
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
-printf 'Applying the shared knowledge schema with the database administrator...\n'
-compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/ai-knowledge-migration.sql
-compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
-  "GRANT SELECT ON ai_knowledge_chunks TO odoo; \
-   GRANT SELECT, INSERT, DELETE ON ai_knowledge_chunks TO ai_rag_mcp; \
-   GRANT USAGE, SELECT ON SEQUENCE ai_knowledge_chunks_id_seq TO ai_rag_mcp; \
-   GRANT SELECT, INSERT ON ai_tool_audit TO ai_rag_mcp; \
-   GRANT USAGE, SELECT ON SEQUENCE ai_tool_audit_id_seq TO ai_rag_mcp;"
-printf 'Verifying project/company RLS using the separate non-owner MCP role...\n'
-compose exec -T db psql -U ai_rag_mcp -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
-printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s; PostgreSQL RLS checks passed.\n' "$ODOO_ADDON" "$ODOO_VERSION"
+  printf 'Verifying project/company RLS using the separate non-owner MCP role...\n'
+  compose exec -T db psql -U ai_rag_mcp -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
+  printf 'PASS: %s installed, Odoo RAG retrieval and framework tests passed, and PostgreSQL RLS checks passed.\n' "$ODOO_ADDON"
 fi
 if [[ "$ODOO_ADDON" != "ai_odoo20" ]]; then
   printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s.\n' "$ODOO_ADDON" "$ODOO_VERSION"
