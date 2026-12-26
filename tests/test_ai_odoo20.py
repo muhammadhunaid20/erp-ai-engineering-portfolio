@@ -274,6 +274,7 @@ class AddonContractTests(unittest.TestCase):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
         template = (ADDON / "static/src/components/chatbot/chatbot.xml").read_text()
         self.assertIn("conversation_id = fields.Char(", model)
+        self.assertIn("gen_random_uuid()::text", model)
         self.assertIn("default=lambda self: str(uuid.uuid4())", model)
         self.assertIn('("conversation_id", "=", conversation_id)', controller)
         self.assertIn('"/ai_odoo20/history/clear"', controller)
