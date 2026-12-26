@@ -99,6 +99,72 @@ fi
 printf 'Installing addon and running framework tests...\n'
 compose run --rm --no-deps odoo-test
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
+  run_odoo_cli() {
+    compose run --rm --no-deps -T odoo-test odoo "$@"
+  }
+
+  printf 'Creating an application record before upgrade...\n'
+  run_odoo_cli shell \
+    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
+record = env["ai.odoo20.workspace"].create({
+    "name": "milestone-1-upgrade-sentinel",
+    "prompt": "Disposable upgrade preservation check",
+})
+env.cr.commit()
+assert record.id
+PY
+
+  printf 'Verifying in-place addon upgrade preserves application data...\n'
+  run_odoo_cli \
+    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+    --update=ai_odoo20 --stop-after-init --without-demo=all \
+    --max-cron-threads=0 --workers=0 --log-level=warn
+
+  run_odoo_cli shell \
+    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
+assert env["ai.odoo20.workspace"].search_count([
+    ("name", "=", "milestone-1-upgrade-sentinel")
+]) == 1
+env.cr.execute("SELECT to_regclass('public.ai_knowledge_chunks')")
+assert env.cr.fetchone()[0] == "ai_knowledge_chunks"
+PY
+
+  printf 'Verifying addon uninstall and clean reinstall...\n'
+  run_odoo_cli shell \
+    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
+module = env["ir.module.module"].search([("name", "=", "ai_odoo20")], limit=1)
+assert module.state == "installed"
+module.button_immediate_uninstall()
+PY
+
+  run_odoo_cli \
+    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
+    --init=ai_odoo20 --stop-after-init --without-demo=all \
+    --max-cron-threads=0 --workers=0 --log-level=warn
+
+  run_odoo_cli shell \
+    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --db_user=odoo --db_password=odoo-runtime-test \
+    --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
+module = env["ir.module.module"].search([("name", "=", "ai_odoo20")], limit=1)
+assert module.state == "installed"
+assert env["ai.odoo20.workspace"].search_count([
+    ("name", "=", "milestone-1-upgrade-sentinel")
+]) == 0
+env.cr.execute("SELECT to_regclass('public.ai_knowledge_chunks')")
+assert env.cr.fetchone()[0] == "ai_knowledge_chunks"
+PY
+
   printf 'Verifying project/company RLS using the separate non-owner MCP role...\n'
   compose exec -T db psql -U ai_rag_mcp -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
   printf 'PASS: %s installed, Odoo RAG retrieval and framework tests passed, and PostgreSQL RLS checks passed.\n' "$ODOO_ADDON"
