@@ -44,7 +44,7 @@ The endpoint must be reachable from the Odoo server/container. In Docker, `local
 The Odoo addon provisions the `ai_knowledge_chunks` table, pgvector extension, cosine-search index and project/company row-security policy automatically:
 
 - On a fresh addon installation, the manifest's post-install hook creates the schema.
-- On an existing installation, the versioned post-migration creates the same schema during addon upgrade.
+- On an existing installation, upgrade the addon to the current manifest version (currently `20.0.1.12.0`). The `20.0.1.9.0` forward migration provisions the RAG schema for databases that had already recorded version `20.0.1.8.0` before that migration was introduced; normal module loading creates newly added Odoo models and views.
 - The schema is created in the existing Odoo database. No second database, container, or PostgreSQL service is required.
 - The default embedding model is `nomic-embed-text` and must return 768 dimensions, matching `VECTOR(768)`.
 - Configure `ai_odoo20.rag_ollama_url`, `ai_odoo20.embedding_model`, and `ai_odoo20.rag_project_key` through Odoo system parameters when non-default values are needed.
