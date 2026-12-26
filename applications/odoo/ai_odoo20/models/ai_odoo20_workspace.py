@@ -9,6 +9,7 @@ from odoo import _, fields, models
 from odoo.exceptions import AccessError, UserError
 
 from .llm_provider import LLMError, get_provider
+from .diagnostics import diagnose_inventory_valuation
 
 _logger = logging.getLogger(__name__)
 
@@ -65,7 +66,7 @@ MODEL_ROUTES = {
     },
     "inventory": {
         "keywords": ["inventory", "stock", "warehouse", "product", "quantity",
-                     "picking", "delivery", "receipt", "reordering", "wms"],
+                     "picking", "delivery", "receipt", "reordering", "wms", "valuation", "reposting"],
         "group": "stock.group_stock_user",
         "models": ["stock.quant", "stock.picking", "stock.move", "product.product"],
         "fields": ["display_name", "name", "state", "date", "scheduled_date",
@@ -247,6 +248,15 @@ class AIOdoo20Workspace(models.Model):
                 except (UserError, ValueError):
                     result["limitations"].append("Could not retrieve %s; its data was not assessed." % model_name)
                     _logger.warning("AI ERP retrieval skipped: user_id=%s model=%s", self.env.uid, model_name)
+
+        diagnostic_terms = (
+            "valuation", "reconcile", "reconciliation", "discrepancy",
+            "reposting", "stuck valuation",
+        )
+        if any(term in question_text for term in diagnostic_terms):
+            diagnostic = diagnose_inventory_valuation(self.env)
+            result["diagnostics"] = [diagnostic]
+            result["limitations"].extend(diagnostic.get("limitations", []))
 
         return result
 
