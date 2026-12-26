@@ -250,10 +250,13 @@ class AIOdoo20Workspace(models.Model):
                     _logger.warning("AI ERP retrieval skipped: user_id=%s model=%s", self.env.uid, model_name)
 
         diagnostic_terms = (
-            "valuation", "reconcile", "reconciliation", "discrepancy",
-            "reposting", "stuck valuation",
+            "reconcile", "reconciliation", "discrepancy", "stuck", "valuation", "reposting",
         )
-        if any(term in question_text for term in diagnostic_terms):
+        inventory_terms = ("stock", "inventory", "valuation", "reposting")
+        if (
+            any(term in question_text for term in diagnostic_terms)
+            and any(term in question_text for term in inventory_terms)
+        ):
             diagnostic = diagnose_inventory_valuation(self.env)
             result["diagnostics"] = [diagnostic]
             result["limitations"].extend(diagnostic.get("limitations", []))
