@@ -15,6 +15,7 @@ export class AIOdoo20Chatbot extends Component {
             loadingHistory: true,
             conversationId: null,
             conversations: [],
+            conversationsTruncated: false,
             showHistory: false,
             messages: [{
                 id: nextMessageId++,
@@ -32,8 +33,10 @@ export class AIOdoo20Chatbot extends Component {
             this.state.conversations = Array.isArray(result.conversations)
                 ? result.conversations
                 : [];
+            this.state.conversationsTruncated = Boolean(result.truncated);
         } catch {
             this.state.conversations = [];
+            this.state.conversationsTruncated = false;
         }
     }
 
@@ -50,6 +53,9 @@ export class AIOdoo20Chatbot extends Component {
                 limit: 20,
                 conversation_id: conversationId,
             });
+            if (result.error) {
+                throw new Error("Conversation history is unavailable");
+            }
             const history = Array.isArray(result.messages) ? result.messages : [];
             this.state.messages = history.map((message) => ({
                 id: nextMessageId++,
@@ -157,6 +163,7 @@ export class AIOdoo20Chatbot extends Component {
         if (!prompt || this.state.sending) {
             return;
         }
+        this.state.showHistory = false;
 
         this.state.messages.push({
             id: nextMessageId++,
