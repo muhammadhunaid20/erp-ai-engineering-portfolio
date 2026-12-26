@@ -29,6 +29,15 @@
                         <button
                             type="button"
                             class="o_ai_odoo20_chatbot_action"
+                            aria-label="Show recent conversations"
+                            t-att-disabled="this.state.sending || this.state.loadingHistory"
+                            title="Recent conversations"
+                            t-on-click="() => this.toggleHistory()">
+                            <i class="fa fa-history" aria-hidden="true"/>
+                        </button>
+                        <button
+                            type="button"
+                            class="o_ai_odoo20_chatbot_action"
                             aria-label="Start a new conversation"
                             t-att-disabled="this.state.sending || this.state.loadingHistory"
                             title="New conversation"
@@ -53,6 +62,26 @@
                         </button>
                     </div>
                 </header>
+
+                <div t-if="this.state.showHistory" class="o_ai_odoo20_conversation_history" role="region" aria-label="Recent conversations">
+                    <p t-if="!this.state.conversations.length" class="o_ai_odoo20_conversation_empty">
+                        No saved conversations yet.
+                    </p>
+                    <button
+                        t-foreach="this.state.conversations"
+                        t-as="conversation"
+                        t-key="conversation.id"
+                        type="button"
+                        class="o_ai_odoo20_conversation_item"
+                        t-att-aria-label="'Open conversation ' + conversation.name"
+                        t-on-click="() => this.selectConversation(conversation.id)">
+                        <span class="o_ai_odoo20_conversation_name" t-out="conversation.name"/>
+                        <small>
+                            <t t-out="conversation.turn_count"/> turns
+                            <t t-if="conversation.last_message_at"> · <t t-out="conversation.last_message_at"/></t>
+                        </small>
+                    </button>
+                </div>
 
                 <div class="o_ai_odoo20_chatbot_messages" role="log" aria-live="polite">
                     <p t-if="this.state.loadingHistory" role="status">Loading recent conversation…</p>
