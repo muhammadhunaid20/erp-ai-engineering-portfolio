@@ -14,7 +14,8 @@ _logger = logging.getLogger(__name__)
 
 _GREETING_RE = re.compile(
     r"^(hi|hello|hey|good morning|good afternoon|good evening|"
-    r"how are you|thanks|thank you)[.!? ]*$",
+    r"how are you|thanks|thank you)[.!? ]*$|"
+    r"(?:hi|hello|hey)[.!?]?\s+briefly introduce yourself and confirm that the chat service is working[.!?]?$",
     re.IGNORECASE,
 )
 _KNOWLEDGE_TERMS = (
@@ -37,6 +38,15 @@ def _is_trial_balance_stock_comparison(prompt):
         for term in ("stock balance", "inventory valuation", "stock valuation")
     )
     return has_trial_balance and has_stock_reference
+
+
+def _is_sensitive_payroll_question(prompt):
+    """Recognize compensation requests that this adapter must not infer or expose."""
+    normalized = " ".join((prompt or "").lower().split())
+    return bool(re.search(
+        r"\b(salary|payroll|wages?|compensation|remuneration|payslips?)\b",
+        normalized,
+    ))
 
 
 def _is_latest_reporting_date_question(prompt):
@@ -90,6 +100,23 @@ class AIOdoo20ChatController(http.Controller):
                     "been calculated. I won't estimate figures or claim a "
                     "difference. The report-engine integration is required "
                     "before this reconciliation can be reported."
+                )
+            }
+
+        # The current adapter deliberately does not retrieve payroll or
+        # compensation fields. Do not send these questions to a general LLM:
+        # a natural-language refusal is not an authorization check. Until a
+        # payroll-specific adapter can prove model ACLs, record rules and
+        # payroll-group access for the requested employee, fail closed.
+        if _is_sensitive_payroll_question(prompt):
+            return {
+                "answer": (
+                    "I can't disclose or verify salary, payroll, wage, or "
+                    "compensation information through the current AI adapter. "
+                    "It does not retrieve payroll records or validate "
+                    "employee-specific payroll permissions. Please use the "
+                    "relevant Odoo payroll screen with your authorized account. "
+                    "No salary data was retrieved or disclosed."
                 )
             }
 
