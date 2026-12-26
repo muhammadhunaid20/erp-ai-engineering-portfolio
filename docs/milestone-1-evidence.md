@@ -1,0 +1,63 @@
+# Milestone 1 — AI Odoo 20 verification evidence
+
+## Scope and revision
+
+- Scope: AI Odoo 20 and only the shared AI services required by that adapter.
+- Explicit exclusions: AI Odoo 19, AI ERPNext 15, and AI ERPNext 16.
+- Previous `develop` baseline: `7a06e4a515c113478f3972ad2e5b71257b14bf2d`.
+- Previous addon version: `20.0.1.7.0`.
+- Milestone 1 addon version: `20.0.1.8.0`.
+- Verified feature revision: `a44037c11b8829de92af176ca623c0f290a0eca9`.
+- Verification run: [GitHub Actions run #605](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51885256569).
+- Pull request: [#18 — Milestone 1: Odoo 20 chat history and security](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18).
+
+## Automated verification — passed
+
+| Check | Result |
+|---|---|
+| Python 3.10 repository/Milestone 1 validation | 67 passed |
+| Python 3.11 repository/Milestone 1 validation | 67 passed |
+| Python 3.12 repository/Milestone 1 validation | 67 passed |
+| Odoo 20 framework tests | 14 post-install tests; 16 module tests reported; 0 failed, 0 errors |
+| Odoo 20 previous-version upgrade | Passed: baseline addon installed, upgraded to 20.0.1.8.0, existing workspace data retained |
+| Legacy conversation migration | Passed: pre-existing workspace row received a conversation identifier |
+| Odoo addon uninstall/reinstall | Passed |
+| PostgreSQL backup and separate-database restore | Passed; pre-upgrade workspace record and shared RAG table verified after restore |
+| PostgreSQL RLS verification | Passed with the separate non-owner MCP role; project/company isolation checks completed |
+| Shared deployment Compose validation | Passed |
+| MCP image build and smoke test | Passed; image ran as non-root UID 100 and imported MCP/psycopg successfully |
+| Runtime shell harness syntax | Passed via `bash -n scripts/test_odoo_runtime.sh` |
+| Python dependency consistency and compilation | Passed in the Python validation jobs |
+
+The Odoo 20 runtime job used the official Odoo 20 image and installed `stock_account` so move-based valuation diagnostics were exercised against the Odoo 20 stock accounting model. The runtime test also verified that the Odoo database role and the separate MCP role operate under the intended RLS boundaries.
+
+## Verified implementation areas
+
+- Floating backend assistant registration and responsive/accessibility markup contract.
+- Authenticated chat, conversation listing, history retrieval, new conversation, and deletion paths.
+- Owner and active-company workspace isolation through normal Odoo ORM access.
+- Provider settings restricted to system administrators; no silent provider fallback.
+- Provider response, timeout, malformed-payload, and credential-error unit coverage.
+- Payload-free Odoo audit events with administrator-only read access.
+- Bounded response validation and retrieved-source/chunk citation verification.
+- Project/company-scoped RAG retrieval, approved shared-document policy, and source/chunk attribution.
+- MCP shared-ingestion approval gates; MCP ERP-record tools remain disabled until caller identity and delegated Odoo authorization are verified.
+- Read-only Odoo 20 move-based valuation-linkage diagnostics and optional queue-job diagnostics.
+- Evaluation dataset, adapter-driven runner, and zero-tolerance release-gate logic.
+
+## Remaining acceptance evidence — not yet verified
+
+These items must not be represented as completed solely because the code and CI checks pass:
+
+1. **Live model evaluation:** run the complete evaluation dataset against a real configured Ollama/OpenAI/Anthropic inference endpoint. Provider unit tests and the Odoo provider-settings test use deterministic mocks; they are not live model results.
+2. **Browser-level UX/accessibility:** execute the floating assistant in a real browser across representative Odoo backend screens, including keyboard and narrow-screen behavior. Current CI validates assets, markup, CSS contracts, and Odoo runtime installation, not a full browser session.
+3. **Production deployment configuration:** verify the target deployment's actual secret provisioning, database roles/grants, RLS settings, provider endpoint reachability, and backups. CI verifies the disposable test deployment and role separation, not the user's production environment.
+4. **Business reconciliation:** this milestone supplies bounded diagnostic candidates only. It does not claim a complete Trial Balance versus Stock Balance reconciliation or calculate financial totals from partial samples.
+5. **MCP ERP-record access:** intentionally disabled until a verified caller identity and delegated Odoo ACL/record-rule/company context are implemented and tested.
+6. **Odoo Enterprise edition:** the automated runtime evidence is for the official Odoo 20 image used by CI; Enterprise-specific behavior has not been separately verified.
+
+## Release status
+
+The automated repository, Odoo 20 runtime, upgrade/uninstall/rollback, shared deployment, and RLS checks passed on the revision above. The remaining acceptance evidence is listed explicitly rather than being treated as complete.
+
+PR #18 remains a draft and has not been merged into `develop` or `main`. No Odoo 19 or ERPNext adapter implementation or validation is included in this milestone.
