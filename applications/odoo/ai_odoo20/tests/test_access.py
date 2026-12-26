@@ -47,18 +47,25 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertEqual(context["current_company"], self.env.company.display_name)
         self.assertEqual(context["accessible_companies"], [self.env.company.display_name])
 
-    def test_hr_context_is_not_retrieved_without_hr_role(self):
-        # A normal internal user must not receive HR records simply because
-        # the user asks about an employee. The role gate is checked before
-        # any model search_read, and the ORM environment is never sudoed.
-        context = self.env["ai.odoo20.workspace"].with_user(
-            self.user_a
-        )._get_authorized_erp_context("show employee details and attendance")
-        self.assertFalse(context["records"])
-        self.assertTrue(any(
-            "lacks the required Odoo role" in item
-            for item in context["limitations"]
-        ))
+    def test_sensitive_areas_require_their_native_erp_roles(self):
+        # A plain internal user must not receive data from sensitive ERP areas
+        # merely by asking a question. Each area is gated before model reads.
+        workspace = self.env["ai.odoo20.workspace"].with_user(self.user_a)
+        questions = (
+            "show employee details and attendance",
+            "show accounting invoices and payments",
+            "show sales orders and customers",
+            "show purchase orders and vendors",
+            "show inventory stock and warehouse quantities",
+        )
+        for question in questions:
+            with self.subTest(question=question):
+                context = workspace._get_authorized_erp_context(question)
+                self.assertFalse(context["records"])
+                self.assertTrue(any(
+                    "lacks the required Odoo role" in item
+                    for item in context["limitations"]
+                ))
 
     def test_unconfigured_provider_is_not_silently_ollama(self):
         # Fresh CI database has no provider parameters. Verify the safe default.
