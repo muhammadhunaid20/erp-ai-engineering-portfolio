@@ -42,8 +42,10 @@ BEGIN
       JOIN pg_namespace n ON n.oid = c.relnamespace
      WHERE n.nspname = 'public' AND c.relname = 'ai_tool_audit';
 
-    IF NOT knowledge_rls_enabled OR NOT knowledge_rls_forced
-       OR NOT audit_rls_enabled OR NOT audit_rls_forced THEN
+    IF NOT COALESCE(knowledge_rls_enabled, FALSE)
+       OR NOT COALESCE(knowledge_rls_forced, FALSE)
+       OR NOT COALESCE(audit_rls_enabled, FALSE)
+       OR NOT COALESCE(audit_rls_forced, FALSE) THEN
         RAISE EXCEPTION 'Both knowledge and audit tables must ENABLE and FORCE row-level security';
     END IF;
 
