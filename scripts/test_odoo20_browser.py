@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Non-destructive browser smoke test for the AI Odoo 20 floating assistant.
+
+Install with:
+  python -m pip install playwright
+  python -m playwright install chromium
+
+Set ODOO20_BROWSER_URL, ODOO20_BROWSER_LOGIN and ODOO20_BROWSER_PASSWORD.
+Optional ODOO20_BROWSER_PATHS is a comma-separated list of backend paths
+(default: /web). The script never sends a chat message or changes ERP records.
+"""
+import os
+import sys
+from urllib.parse import urljoin, urlparse
+
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+from playwright.sync_api import sync_playwright
+
+
+def required(name):
+    value = os.getenv(name, "").strip()
+    if not value:
+        raise RuntimeError("Missing required environment variable: " + name)
+    return value
+
+
+def backend_urls(base_url):
+    origin = urlparse(base_url)
+    if origin.scheme not in {"http", "https"} or not origin.netloc:
+        raise RuntimeError("ODOO20_BROWSER_URL must be an http(s) URL")
+    paths = [
+        item.strip()
+        for item in os.getenv("ODOO20_BROWSER_PATHS", "/web").split(",")
+        if item.strip()
+    ]
+    urls = []
+    for path in paths:
+        target = urljoin(base_url.rstrip("/") + "/", path.lstrip("/"))
+        parsed = urlparse(target)
+        if (parsed.scheme, parsed.netloc) != (origin.scheme, origin.netloc):
+            raise RuntimeError("Backend paths must stay on the configured Odoo origin")
+        urls.append(target)
+    return urls
+
+
+def assert_visible(locator, description):
+    if not locator.is_visible():
+        raise AssertionError(description + " is not visible")
+
+
+def main():
+    base_url = required("ODOO20_BROWSER_URL").rstrip("/")
+    login = required("ODOO20_BROWSER_LOGIN")
+    password = required("ODOO20_BROWSER_PASSWORD")
+    urls = backend_urls(base_url)
+
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1365, "height": 900})
+        page.set_default_timeout(15000)
+        try:
+            page.goto(base_url + "/web/login", wait_until="domcontentloaded")
+            if page.locator('input[name="login"]').count():
+                page.locator('input[name="login"]').fill(login)
+                page.locator('input[name="password"]').fill(password)
+                page.locator('button[type="submit"]').click()
+            page.wait_for_load_state("domcontentloaded")
+            for url in urls:
+                page.goto(url, wait_until="domcontentloaded")
+                launcher = page.get_by_role("button", name="Open AI assistant")
+                assert_visible(launcher, "Floating assistant launcher")
+                launcher.click()
+                dialog = page.get_by_role("dialog", name="AI Assistant")
+                assert_visible(dialog, "Assistant dialog")
+                assert_visible(
+                    page.get_by_role("textbox", name="Message the AI assistant"),
+                    "Accessible message composer",
+                )
+                assert_visible(page.get_by_role("log"), "Accessible conversation log")
+                if page.get_by_role("button", name="Close AI assistant").count() != 1:
+                    raise AssertionError("Assistant close control is missing or ambiguous")
+                page.keyboard.press("Escape")
+                if dialog.is_visible():
+                    raise AssertionError("Escape did not close the assistant dialog")
+
+            # Repeat the essential layout and keyboard checks at a narrow viewport.
+            page.set_viewport_size({"width": 375, "height": 812})
+            page.goto(urls[0], wait_until="domcontentloaded")
+            launcher = page.get_by_role("button", name="Open AI assistant")
+            assert_visible(launcher, "Mobile floating assistant launcher")
+            launcher.click()
+            dialog = page.get_by_role("dialog", name="AI Assistant")
+            assert_visible(dialog, "Mobile assistant dialog")
+            bounds = dialog.bounding_box()
+            viewport = page.evaluate("({width: innerWidth, height: innerHeight})")
+            if not bounds:
+                raise AssertionError("Mobile assistant dialog has no layout box")
+            if bounds["x"] < 0 or bounds["y"] < 0:
+                raise AssertionError("Mobile assistant dialog extends beyond the top/left viewport edge")
+            if bounds["x"] + bounds["width"] > viewport["width"] + 1:
+                raise AssertionError("Mobile assistant dialog overflows the viewport width")
+            page.keyboard.press("Escape")
+            if dialog.is_visible():
+                raise AssertionError("Escape did not close the mobile assistant dialog")
+            print("PASS: AI Odoo 20 floating assistant browser smoke checks completed.")
+            print("Checked backend paths: " + ", ".join(os.getenv("ODOO20_BROWSER_PATHS", "/web").split(",")))
+            print("Checked desktop and 375px mobile viewport; no chat message or ERP mutation was performed.")
+        except PlaywrightTimeoutError as exc:
+            raise RuntimeError("Timed out waiting for Odoo or the AI assistant UI") from exc
+        finally:
+            browser.close()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:
+        print("BROWSER TEST FAILED: " + str(exc), file=sys.stderr)
+        raise SystemExit(1)
