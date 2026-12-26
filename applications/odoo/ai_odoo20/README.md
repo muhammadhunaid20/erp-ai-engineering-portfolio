@@ -42,7 +42,7 @@ The endpoint must be reachable from the Odoo server/container. In Docker, `local
 The Odoo addon provisions the `ai_knowledge_chunks` table, pgvector extension, cosine-search index and project/company row-security policy automatically:
 
 - On a fresh addon installation, the manifest's post-install hook creates the schema.
-- On an existing installation, upgrade the addon to version `20.0.1.8.0`; the versioned post-migration creates the same schema.
+- On an existing installation, upgrade the addon to version `20.0.1.9.0`; the versioned post-migration creates the same schema.
 - The schema is created in the existing Odoo database. No second database, container, or PostgreSQL service is required.
 - The default embedding model is `nomic-embed-text` and must return 768 dimensions, matching `VECTOR(768)`.
 - Configure `ai_odoo20.rag_ollama_url`, `ai_odoo20.embedding_model`, and `ai_odoo20.rag_project_key` through Odoo system parameters when non-default values are needed.
@@ -78,3 +78,19 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 ## Status
 
 **Development beta.** Provider setup and a real inference connection test have been exercised in an Odoo 20 test environment. The RAG schema is now installed/upgraded with the addon, but live retrieval and security isolation still require runtime verification. Test on a non-production database before wider use.
+
+## Automated local chatbot regression loop
+
+From the repository root, pull the test branch and run the authenticated WSL smoke suite against the existing Odoo instance:
+
+```bash
+git pull origin fix/odoo20-rag-schema-and-chat-fallback
+read -r -p "Odoo database: " ODOO_DB
+read -r -p "Odoo login: " ODOO_LOGIN
+read -r -s -p "Odoo password: " ODOO_PASSWORD; echo
+export ODOO_DB ODOO_LOGIN ODOO_PASSWORD
+python3 deployment/scripts/odoo20_chat_loop.py
+unset ODOO_PASSWORD
+```
+
+The runner calls the real `/ai_odoo20/chat` JSON-RPC route using an authenticated Odoo session. It exercises greeting, session context, reporting date, Trial Balance versus Stock Balance, and a payroll-permission boundary. It appends actual responses to `odoo20-chat-results.jsonl`; treat this file as confidential and do not commit it. Run the payroll test with a least-privilege account. Heuristic labels are review flags, not proof of correctness; validate report figures against Odoo's source reports.
