@@ -1,6 +1,9 @@
 services:
   db:
-    image: postgres:16
+    # The Odoo 20 addon provisions its RAG schema during installation.
+    # Use the same PostgreSQL extension image as the development stack so
+    # CREATE EXTENSION vector succeeds in this disposable CI database.
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: odoo
