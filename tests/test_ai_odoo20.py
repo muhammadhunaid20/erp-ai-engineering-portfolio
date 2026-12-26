@@ -171,6 +171,7 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("this.startNewConversation()", javascript)
         self.assertIn('rpc("/ai_odoo20/history/clear"', javascript)
         self.assertIn('aria-label="Delete this conversation"', template)
+        self.assertIn('this.state.sending || this.state.loadingHistory', template)
 
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
