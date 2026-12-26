@@ -162,9 +162,11 @@ PY
     --database=ai_odoo_runtime --db_host=db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
-assert env["ai.odoo20.workspace"].search_count([
+record = env["ai.odoo20.workspace"].search([
     ("name", "=", "milestone-1-upgrade-sentinel")
-]) == 1
+], limit=1)
+assert record
+assert record.conversation_id
 env.cr.execute("SELECT to_regclass('public.ai_knowledge_chunks')")
 assert env.cr.fetchone()[0] == "ai_knowledge_chunks"
 PY
