@@ -65,6 +65,26 @@ class ChunkingTests(unittest.TestCase):
                             content="Private policy", company_id=7, shared_approved=True)
         self.assertIs(conn.last.calls[-1][1][2], False)
 
+
+    def test_unscoped_search_can_only_return_approved_shared_chunks(self):
+        class Cursor:
+            description = []
+            def __enter__(self): return self
+            def __exit__(self, *args): pass
+            def execute(self, query, params):
+                self.query, self.params = query, params
+            def fetchall(self): return []
+        class Connection:
+            def cursor(self):
+                self.last = Cursor()
+                return self.last
+        conn = Connection()
+        with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
+            rag.search_knowledge(conn, project_key="project-a", query="policy", company_id=None)
+        self.assertIn("company_id IS NULL AND shared_approved IS TRUE", conn.last.query)
+        self.assertIn("company_id = %s AND %s IS NOT NULL", conn.last.query)
+        self.assertEqual(conn.last.params[1:4], ("project-a", None, None))
+
     def test_project_scope_and_company_filter_are_in_query(self):
         class Cursor:
             description = []
