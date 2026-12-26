@@ -125,7 +125,7 @@ if [[ "$ODOO_ADDON" == "ai_odoo20" && -n "$MILESTONE1_BASE_SHA" ]]; then
     --database=ai_odoo_runtime --db_host=db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
-    --init="$ODOO_INIT_MODULES" --stop-after-init --without-demo=all \
+    --init="$ODOO_INIT_MODULES" --stop-after-init --without-demo \
     --max-cron-threads=0 --workers=0 --log-level=warn
 else
   ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
@@ -156,7 +156,7 @@ PY
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
     --update=ai_odoo20 --test-enable --test-tags=/ai_odoo20 \
-    --stop-after-init --without-demo=all \
+    --stop-after-init --without-demo \
     --max-cron-threads=0 --workers=0 --log-level=test
 
   run_odoo_cli shell \
@@ -186,7 +186,7 @@ PY
     --database=ai_odoo_runtime --db_host=db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
-    --init=ai_odoo20 --stop-after-init --without-demo=all \
+    --init=ai_odoo20 --stop-after-init --without-demo \
     --max-cron-threads=0 --workers=0 --log-level=warn
 
   run_odoo_cli shell \
