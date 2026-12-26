@@ -79,6 +79,14 @@ def main():
                 if not composer.evaluate("(element) => document.activeElement === element"):
                     raise AssertionError("Opening the assistant did not move keyboard focus to the composer")
                 assert_visible(page.get_by_role("log"), "Accessible conversation log")
+                page.get_by_role("button", name="Show recent conversations").click()
+                history = page.get_by_role("region", name="Recent conversations")
+                assert_visible(history, "Conversation history panel")
+                page.keyboard.press("Escape")
+                if history.is_visible():
+                    raise AssertionError("Escape did not close the conversation history panel")
+                if not dialog.is_visible():
+                    raise AssertionError("Closing conversation history also closed the assistant dialog")
                 if page.get_by_role("button", name="Close AI assistant").count() != 1:
                     raise AssertionError("Assistant close control is missing or ambiguous")
                 page.keyboard.press("Escape")
