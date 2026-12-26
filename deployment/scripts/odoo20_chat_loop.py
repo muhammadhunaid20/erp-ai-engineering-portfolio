@@ -105,7 +105,7 @@ def evaluate(case_name, answer, elapsed):
         if elapsed > 8:
             warnings.append("greeting_exceeded_8_seconds")
     elif case_name == "session_context":
-        passed = "company" in text and ("access" in text or "accessible" in text)
+        passed = "active company" in text and "accessible companies" in text
     elif case_name == "report_date":
         passed = "current odoo date" in text and "latest" in text and ("cannot verify" in text or "cannot be treated" in text)
     elif case_name == "trial_balance_stock":
@@ -139,6 +139,8 @@ def main():
             try:
                 status, answer, elapsed = client.chat(prompt)
                 verdict, warnings = evaluate(name, answer, elapsed)
+                if verdict != "PASS":
+                    failures += 1
                 record = {
                     "timestamp_utc": started, "case": name, "verdict": verdict,
                     "http_status": status, "elapsed_seconds": elapsed,
@@ -158,7 +160,7 @@ def main():
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
             stream.flush()
     print("\nResults appended to %s (keep this file out of Git)." % OUT)
-    print("Transport failures:", failures)
+    print("Failed test cases:", failures)
     return 1 if failures else 0
 
 
