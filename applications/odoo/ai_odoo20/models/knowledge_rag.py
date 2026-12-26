@@ -66,26 +66,30 @@ def search_knowledge(env, query, limit=4):
     company_id = env.company.id
 
     try:
-        env.cr.execute(
-            """
-            SELECT set_config('app.project_key', %s, true),
-                   set_config('app.company_id', %s, true)
-            """,
-            (project_key, str(company_id)),
-        )
-        env.cr.execute(
-            """
-            SELECT id, source, chunk_index, content,
-                   1 - (embedding <=> %s::vector) AS similarity
-            FROM ai_knowledge_chunks
-            WHERE project_key = %s
-              AND ((company_id IS NULL AND shared_approved IS TRUE) OR company_id = %s)
-            ORDER BY embedding <=> %s::vector
-            LIMIT %s
-            """,
-            (vector, project_key, company_id, vector, limit),
-        )
-        rows = env.cr.fetchall()
+        # PostgreSQL marks the whole transaction failed after a SQL error.
+        # Isolate this optional retrieval so chat/provider operations can
+        # continue safely when the shared knowledge store is unavailable.
+        with env.cr.savepoint():
+            env.cr.execute(
+                """
+                SELECT set_config('app.project_key', %s, true),
+                       set_config('app.company_id', %s, true)
+                """,
+                (project_key, str(company_id)),
+            )
+            env.cr.execute(
+                """
+                SELECT id, source, chunk_index, content,
+                       1 - (embedding <=> %s::vector) AS similarity
+                FROM ai_knowledge_chunks
+                WHERE project_key = %s
+                  AND ((company_id IS NULL AND shared_approved IS TRUE) OR company_id = %s)
+                ORDER BY embedding <=> %s::vector
+                LIMIT %s
+                """,
+                (vector, project_key, company_id, vector, limit),
+            )
+            rows = env.cr.fetchall()
     except Exception as exc:
         _logger.exception("Odoo knowledge retrieval failed")
         raise KnowledgeRAGError("Knowledge database retrieval failed.") from exc
