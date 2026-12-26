@@ -64,7 +64,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Do not expose an unauthenticated Ollama endpoint to the public internet.
 - Production database roles, RLS policies, and cross-company isolation require independent hardening and adversarial tests.
 - Validate model/field allowlists, record rules, and multi-company behavior with representative non-admin users.
-- Completed chatbot turns are persisted in private AI workspace records and recent history is loaded for the authenticated user. History access is subject to the workspace ACL and company domain; verify this with representative multi-user and multi-company fixtures before production.
+- Completed chatbot turns are persisted in private AI workspace records grouped by a conversation UUID. The latest conversation resumes on open; users can start a new conversation or delete the current conversation. Deletion uses the authenticated user's normal ORM permissions and removes the selected conversation's stored turns. There is no automatic age-based expiry in this beta; records remain until a user deletes the conversation or an administrator removes workspace records under the organization's retention policy.
 - Responses are non-streaming. The chatbot stores prompts and generated responses in the Odoo database; apply the organization's retention, backup, and privacy policies.
 - End-to-end runtime behavior and security isolation require live verification.
 - Production readiness and Enterprise compatibility are not certified.
