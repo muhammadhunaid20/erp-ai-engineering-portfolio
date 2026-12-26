@@ -6,6 +6,8 @@ DO $$
 DECLARE
     is_superuser BOOLEAN;
     can_bypass BOOLEAN;
+    odoo_is_superuser BOOLEAN;
+    odoo_can_bypass BOOLEAN;
     visible_count INTEGER;
 BEGIN
     SELECT rolsuper, rolbypassrls
@@ -14,7 +16,19 @@ BEGIN
      WHERE rolname = current_user;
 
     IF is_superuser OR can_bypass THEN
-        RAISE EXCEPTION 'Odoo application role must not be superuser or BYPASSRLS';
+        RAISE EXCEPTION 'MCP application role must not be superuser or BYPASSRLS';
+    END IF;
+
+    SELECT rolsuper, rolbypassrls
+      INTO odoo_is_superuser, odoo_can_bypass
+      FROM pg_roles
+     WHERE rolname = 'odoo';
+
+    IF odoo_is_superuser OR odoo_can_bypass
+       OR NOT has_table_privilege('odoo', 'ai_knowledge_chunks', 'SELECT')
+       OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'INSERT')
+       OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'DELETE') THEN
+        RAISE EXCEPTION 'Odoo role must be non-superuser and read-only on the knowledge table';
     END IF;
 END
 $$;
