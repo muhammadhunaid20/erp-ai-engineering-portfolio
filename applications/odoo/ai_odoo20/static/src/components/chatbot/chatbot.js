@@ -14,6 +14,8 @@ export class AIOdoo20Chatbot extends Component {
             sending: false,
             loadingHistory: true,
             conversationId: null,
+            conversations: [],
+            showHistory: false,
             messages: [{
                 id: nextMessageId++,
                 role: "assistant",
@@ -21,6 +23,55 @@ export class AIOdoo20Chatbot extends Component {
             }],
         });
         this.loadHistory();
+        this.loadConversations();
+    }
+
+    async loadConversations() {
+        try {
+            const result = await rpc("/ai_odoo20/conversations", { limit: 20 });
+            this.state.conversations = Array.isArray(result.conversations)
+                ? result.conversations
+                : [];
+        } catch {
+            this.state.conversations = [];
+        }
+    }
+
+    async selectConversation(conversationId) {
+        if (!conversationId || this.state.sending || this.state.loadingHistory) {
+            return;
+        }
+        this.state.showHistory = false;
+        this.state.loadingHistory = true;
+        this.state.conversationId = conversationId;
+        this.state.messages = [];
+        try {
+            const result = await rpc("/ai_odoo20/history", {
+                limit: 20,
+                conversation_id: conversationId,
+            });
+            const history = Array.isArray(result.messages) ? result.messages : [];
+            this.state.messages = history.map((message) => ({
+                id: nextMessageId++,
+                role: message.role,
+                content: message.content,
+            }));
+        } catch {
+            this.state.messages = [{
+                id: nextMessageId++,
+                role: "assistant",
+                content: "This conversation could not be loaded. Please try again.",
+            }];
+        } finally {
+            this.state.loadingHistory = false;
+        }
+    }
+
+    toggleHistory() {
+        this.state.showHistory = !this.state.showHistory;
+        if (this.state.showHistory) {
+            this.loadConversations();
+        }
     }
 
     async loadHistory() {
@@ -52,6 +103,7 @@ export class AIOdoo20Chatbot extends Component {
     startNewConversation() {
         // The server creates the UUID on the first message; no browser crypto API required.
         this.state.conversationId = null;
+        this.state.showHistory = false;
         this.state.messages = [{
             id: nextMessageId++,
             role: "assistant",
@@ -64,9 +116,17 @@ export class AIOdoo20Chatbot extends Component {
         const conversationId = this.state.conversationId;
         if (conversationId) {
             try {
-                await rpc("/ai_odoo20/history/clear", {
+                const result = await rpc("/ai_odoo20/history/clear", {
                     conversation_id: conversationId,
                 });
+                if (!result || result.deleted < 1) {
+                    this.state.messages.push({
+                        id: nextMessageId++,
+                        role: "assistant",
+                        content: "This conversation could not be deleted. Please try again.",
+                    });
+                    return;
+                }
             } catch {
                 this.state.messages.push({
                     id: nextMessageId++,
@@ -77,6 +137,7 @@ export class AIOdoo20Chatbot extends Component {
             }
         }
         this.startNewConversation();
+        await this.loadConversations();
     }
 
     onKeydown(event) {
@@ -119,6 +180,9 @@ export class AIOdoo20Chatbot extends Component {
                 role: "assistant",
                 content: result.answer || result.error || "The assistant returned an empty response.",
             });
+            if (result.answer) {
+                this.loadConversations();
+            }
         } catch {
             // Do not surface raw RPC/server details in the chat transcript.
             this.state.messages.push({
