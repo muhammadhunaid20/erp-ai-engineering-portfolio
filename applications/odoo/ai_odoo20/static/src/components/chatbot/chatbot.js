@@ -1,4 +1,4 @@
-import { Component, proxy } from "@odoo/owl";
+import { Component, proxy, useEffect, useRef } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 
@@ -8,6 +8,8 @@ export class AIOdoo20Chatbot extends Component {
     static template = "ai_odoo20.Chatbot";
 
     setup() {
+        this.launcherRef = useRef("launcher");
+        this.composerRef = useRef("composer");
         this.state = proxy({
             isOpen: false,
             prompt: "",
@@ -26,6 +28,13 @@ export class AIOdoo20Chatbot extends Component {
                 content: "Hello! I'm your Odoo AI assistant. Ask me about the ERP data you are authorized to access.",
             }],
         });
+        useEffect(
+            () => {
+                const target = this.state.isOpen ? this.composerRef.el : this.launcherRef.el;
+                target?.focus();
+            },
+            () => [this.state.isOpen]
+        );
         this.loadHistory();
     }
 
