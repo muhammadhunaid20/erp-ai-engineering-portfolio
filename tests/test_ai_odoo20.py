@@ -321,9 +321,13 @@ class AddonContractTests(unittest.TestCase):
 
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
-        self.assertIn("import { Component, proxy, useEffect, useRef } from \"@odoo/owl\";", javascript)
-        self.assertIn("this.composerRef.el", javascript)
-        self.assertIn("this.launcherRef.el", javascript)
+        self.assertIn('import { Component, onPatched, proxy } from "@odoo/owl";', javascript)
+        self.assertIn("onPatched(() => {", javascript)
+        self.assertIn('this.el.querySelector(".o_ai_odoo20_chatbot_composer textarea")?.focus()', javascript)
+        self.assertIn('this.el.querySelector(".o_ai_odoo20_chatbot_launcher")?.focus()', javascript)
+        self.assertIn("this._assistantWasOpen", javascript)
+        self.assertNotIn("useRef", javascript)
+        self.assertNotIn("useEffect", javascript)
         self.assertIn("this.state = proxy({", javascript)
         self.assertIn("this.state.isOpen", javascript)
         self.assertIn("this.state.messages", javascript)
