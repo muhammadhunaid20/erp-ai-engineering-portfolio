@@ -40,6 +40,13 @@ class TestAIWorkspaceAccess(TransactionCase):
         with self.assertRaises(AccessError):
             workspace.with_user(self.user_b).read(["name"])
 
+    def test_chat_context_contains_only_user_accessible_companies(self):
+        context = self.env["ai.odoo20.workspace"].with_user(
+            self.user_a
+        )._get_authorized_erp_context("hello")
+        self.assertEqual(context["current_company"], self.env.company.display_name)
+        self.assertEqual(context["accessible_companies"], [self.env.company.display_name])
+
     def test_hr_context_is_not_retrieved_without_hr_role(self):
         # A normal internal user must not receive HR records simply because
         # the user asks about an employee. The role gate is checked before
