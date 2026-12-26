@@ -98,7 +98,7 @@ def evaluate(case_name, answer, elapsed):
         "provider is unavailable", "temporarily unavailable",
     )):
         warnings.append("response_contains_error_or_unavailability")
-    if re.search(r"\\[(?:current date|trial balance total|stock balance total|.*?total.*?)\\]", text):
+    if re.search(r"\[(?:current date|trial balance total|stock balance total|.*?total.*?)\]", text):
         warnings.append("unresolved_placeholder")
     if case_name == "greeting":
         passed = any(token in text for token in ("hello", "hi", "assistant")) and elapsed <= 8
