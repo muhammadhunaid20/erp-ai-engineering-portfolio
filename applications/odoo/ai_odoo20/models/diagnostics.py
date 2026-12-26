@@ -76,7 +76,7 @@ def diagnose_queue_jobs(env, limit=30, stuck_after_hours=1):
         if state == "failed" or is_stuck:
             items.append({
                 "job_id": row["id"],
-                "name": row.get("name"),
+                "name": (row.get("name") or "")[:120],
                 "state": state,
                 "date_started": row.get("date_started"),
                 "review_reason": "failed" if state == "failed" else "started_for_over_one_hour",
@@ -170,8 +170,8 @@ def diagnose_inventory_valuation(env, limit=30):
         else:
             unlinked.append({
                 "valuation_layer_id": row["id"],
-                "product": row.get("product_id", [False, ""])[1] if row.get("product_id") else None,
-                "stock_move": row.get("stock_move_id", [False, ""])[1] if row.get("stock_move_id") else None,
+                "product": (row.get("product_id", [False, ""])[1] or "")[:120] if row.get("product_id") else None,
+                "stock_move": (row.get("stock_move_id", [False, ""])[1] or "")[:120] if row.get("stock_move_id") else None,
                 "created_at": row.get("create_date"),
             })
 
@@ -194,7 +194,7 @@ def diagnose_inventory_valuation(env, limit=30):
                 order="id asc",
             )
             not_posted = [
-                {"account_move_id": move["id"], "name": move.get("name"), "state": move.get("state")}
+                {"account_move_id": move["id"], "name": (move.get("name") or "")[:120], "state": move.get("state")}
                 for move in moves
             ]
         except Exception:
