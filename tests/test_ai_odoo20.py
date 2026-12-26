@@ -270,6 +270,8 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('"/ai_odoo20/conversations"', controller)
         self.assertIn('("company_id", "=", request.env.company.id)', controller)
         self.assertIn('conversation_list_returned', controller)
+        self.assertIn('fields=["conversation_id", "name", "create_date"]', controller)
+        self.assertIn('limit=500', controller)
         self.assertIn("this.loadConversations()", javascript)
         self.assertIn("this.selectConversation(conversation.id)", template)
         self.assertIn('aria-label="Show recent conversations"', template)
