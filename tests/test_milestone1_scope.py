@@ -35,3 +35,22 @@ def test_runtime_harness_rejects_mismatched_adapter_before_docker():
     )
     assert result.returncode == 2
     assert "restricted to AI Odoo 20" in result.stderr
+
+
+
+def test_odoo20_harness_uses_a_dedicated_least_privilege_runtime_role():
+    compose = (ROOT / "deployment" / "compose.yaml").read_text(encoding="utf-8")
+    provision = (ROOT / "deployment" / "provision-odoo-runtime-role.sh").read_text(encoding="utf-8")
+    env_example = (ROOT / "deployment" / ".env.example").read_text(encoding="utf-8")
+
+    assert "POSTGRES_USER: odoo" in compose  # bootstrap account remains DB-admin only
+    assert "USER: ${ODOO_DB_USER:?Run deployment/provision-odoo-runtime-role.sh first}" in compose
+    assert "PASSWORD: ${ODOO_DB_PASSWORD:?Run deployment/provision-odoo-runtime-role.sh first}" in compose
+    assert "ODOO_DB_USER=ai_odoo_app" in env_example
+    assert "CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS" in provision
+    assert "ALTER ROLE ai_odoo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS" in provision
+    assert "REASSIGN OWNED BY odoo TO ai_odoo_app" in provision
+    assert "GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app" in provision
+    assert "RAG tables remain owned by ai_rag_owner" in provision
+    assert "pg_dump -U odoo" in provision
+    assert "docker compose down" not in provision
