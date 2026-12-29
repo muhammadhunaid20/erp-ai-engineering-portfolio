@@ -50,6 +50,8 @@ def test_odoo20_harness_uses_a_dedicated_least_privilege_runtime_role():
     assert "CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS" in provision
     assert "ALTER ROLE ai_odoo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS" in provision
     assert "ALTER TABLE %I.%I OWNER TO ai_odoo_app" in provision
+    assert "DO $role_hardening$" in provision
+    assert "ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS" in provision
     assert "DO $preflight$" in provision
     assert "mcp_role_valid" in provision
     assert "RAG owner/MCP role/RLS preflight failed; Odoo was not stopped or changed" in provision
