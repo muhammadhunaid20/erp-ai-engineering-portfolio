@@ -58,6 +58,43 @@ dc() {
 echo "===== Validate Compose configuration ====="
 dc config --quiet
 
+echo "===== Preflight RAG ownership and RLS before stopping Odoo ====="
+dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" <<'SQL'
+DO $preflight$
+DECLARE
+  valid_rag_tables INTEGER;
+  owner_login BOOLEAN;
+  owner_superuser BOOLEAN;
+  owner_createdb BOOLEAN;
+  owner_createrole BOOLEAN;
+  owner_bypassrls BOOLEAN;
+BEGIN
+  SELECT count(*) INTO valid_rag_tables
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  JOIN pg_roles r ON r.oid = c.relowner
+  WHERE n.nspname = 'public'
+    AND c.relname IN ('ai_knowledge_chunks', 'ai_tool_audit')
+    AND r.rolname = 'ai_rag_owner'
+    AND c.relrowsecurity
+    AND c.relforcerowsecurity;
+
+  SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
+    INTO owner_login, owner_superuser, owner_createdb, owner_createrole, owner_bypassrls
+    FROM pg_roles WHERE rolname = 'ai_rag_owner';
+
+  IF valid_rag_tables <> 2
+     OR owner_login IS DISTINCT FROM FALSE
+     OR owner_superuser IS DISTINCT FROM FALSE
+     OR owner_createdb IS DISTINCT FROM FALSE
+     OR owner_createrole IS DISTINCT FROM FALSE
+     OR owner_bypassrls IS DISTINCT FROM FALSE THEN
+    RAISE EXCEPTION 'RAG owner/RLS preflight failed; Odoo was not stopped or changed';
+  END IF;
+END
+$preflight$;
+SQL
+
 echo "===== Create a fresh database backup ====="
 dc exec -T db pg_dump -U odoo -d "$DB_NAME" -Fc > "$BACKUP_FILE"
 test -s "$BACKUP_FILE"
