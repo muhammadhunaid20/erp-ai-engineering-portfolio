@@ -44,7 +44,7 @@ The repository owner ran `deployment/provision-odoo-runtime-role.sh` successfull
 - Odoo restarted and the script reported successful connection using the restricted runtime login.
 - A subsequent local check reported Odoo login endpoint HTTP 303, database service healthy, Odoo web service running, addon state `installed` at `20.0.1.12.0`, and both Ollama models present.
 
-The local browser harness and live evaluation runner have **not** yet been run against this target database. Playwright and non-admin browser credentials were not configured in the user's WSL Python environment. The target browser check is therefore not claimed as passed; the disposable CI browser check above did pass.
+The local browser harness and live evaluation runner have **not** yet been run against this target database. On 2026-12-30, the operator created the dedicated Python environment at `~/.venvs/odoo20-browser`, installed Playwright 1.66.1, installed the missing `libatomic1` runtime dependency, and verified Chromium 1260 is present in the Playwright browser cache. This confirms browser tooling is ready, not that the target browser test has passed. The target browser check remains pending the non-admin run; the disposable CI browser check above did pass.
 
 The bootstrap PostgreSQL `odoo` account remains a privileged administrative account by design; it is not the Odoo web runtime login. Do not use it as the application runtime identity.
 
@@ -69,7 +69,7 @@ The bootstrap PostgreSQL `odoo` account remains a privileged administrative acco
 ## Remaining acceptance evidence — not yet verified
 
 1. **Live evaluation dataset:** seed the documented synthetic fixtures in a dedicated disposable Odoo 20 evaluation database, then run the complete JSONL dataset against the live Ollama provider. Review the report and answer quality. The runner is implemented but a live report has not been produced.
-2. **Target browser acceptance:** run `scripts/test_odoo20_browser.py` against the user's WSL deployment using a non-admin internal Odoo user. CI's disposable browser acceptance passed, but the target instance has not yet been tested.
+2. **Target browser acceptance:** Playwright 1.66.1 and Chromium 1260 are now installed in the target WSL environment. Run `scripts/test_odoo20_browser.py` against the WSL deployment using a non-admin internal Odoo user. CI's disposable browser acceptance passed, but the target instance has not yet been tested.
 3. **Live multi-user/company acceptance:** CI tests cover two ordinary users, an administrator, and two companies. A separate acceptance pass with representative target-instance users and company memberships is still required.
 4. **Cloud-provider live acceptance:** Ollama inference and embeddings were verified in the target environment. Live positive/negative/timeout acceptance against OpenAI and Anthropic endpoints has not been performed; do not configure paid cloud endpoints without explicit approval.
 5. **Complete financial reconciliation:** not implemented in this milestone. Bounded ORM samples are not sufficient to calculate or claim complete Trial Balance versus Stock Balance/Inventory Valuation totals.
