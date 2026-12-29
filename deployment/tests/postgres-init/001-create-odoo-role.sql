@@ -2,9 +2,10 @@
 CREATE ROLE odoo
     WITH LOGIN
     PASSWORD 'odoo-runtime-test'
-    CREATEDB
+    NOCREATEDB
     NOSUPERUSER
     NOCREATEROLE
+    NOINHERIT
     NOBYPASSRLS;
 
 -- MCP receives a separate, least-privilege login and never uses the Odoo DB owner.
