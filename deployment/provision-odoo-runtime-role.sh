@@ -170,10 +170,6 @@ BEGIN
     WHERE c.relowner = 'odoo'::regrole
       AND n.nspname = 'public'
       AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
-    ORDER BY CASE c.relkind
-      WHEN 'r' THEN 1 WHEN 'p' THEN 1 WHEN 'v' THEN 2
-      WHEN 'm' THEN 3 WHEN 'f' THEN 4 WHEN 'S' THEN 5 ELSE 6
-    END
       AND NOT EXISTS (
         SELECT 1
         FROM pg_depend d
@@ -181,6 +177,10 @@ BEGIN
           AND d.objid = c.oid
           AND d.deptype = 'e'
       )
+    ORDER BY CASE c.relkind
+      WHEN 'r' THEN 1 WHEN 'p' THEN 1 WHEN 'v' THEN 2
+      WHEN 'm' THEN 3 WHEN 'f' THEN 4 WHEN 'S' THEN 5 ELSE 6
+    END
   LOOP
     IF item.relkind = 'S' THEN
       EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO ai_odoo_app', item.nspname, item.relname);
