@@ -75,6 +75,7 @@ def main():
         page.set_default_timeout(30000)
         page_errors = []
         console_errors = []
+        stage = "initializing browser"
         page.on("pageerror", lambda error: page_errors.append(str(error)))
         page.on(
             "console",
@@ -82,16 +83,21 @@ def main():
             if message.type == "error" else None,
         )
         try:
+            stage = "opening login page"
             page.goto(base_url + "/web/login", wait_until="domcontentloaded")
+            stage = "authenticating browser user"
             if page.locator('input[name="login"]').count():
                 page.locator('input[name="login"]').fill(login)
                 page.locator('input[name="password"]').fill(password)
                 page.locator('button[type="submit"]').click()
             page.wait_for_load_state("domcontentloaded")
             for url in urls:
+                stage = "opening backend path " + url
                 page.goto(url, wait_until="domcontentloaded")
+                stage = "waiting for Odoo backend shell at " + url
                 page.wait_for_selector(".o_web_client", timeout=30000)
                 page.wait_for_timeout(1500)
+                stage = "checking floating assistant launcher at " + url
                 launcher = page.get_by_role("button", name="Open AI assistant")
                 if launcher.count() != 1:
                     raise AssertionError(
@@ -123,6 +129,7 @@ def main():
                 page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
 
             # Repeat the essential layout and keyboard checks at a narrow viewport.
+            stage = "opening mobile backend path " + urls[0]
             page.set_viewport_size({"width": 375, "height": 812})
             page.goto(urls[0], wait_until="domcontentloaded")
             launcher = page.get_by_role("button", name="Open AI assistant")
@@ -148,10 +155,19 @@ def main():
             print("Checked backend paths: " + ", ".join(os.getenv("ODOO20_BROWSER_PATHS", "/web").split(",")))
             print("Checked desktop and 375px mobile viewport; no chat message or ERP mutation was performed.")
         except PlaywrightTimeoutError as exc:
+            try:
+                body_text = page.locator("body").inner_text(timeout=2000)[:1200]
+            except Exception:
+                body_text = "<body text unavailable>"
             raise RuntimeError(
-                "Timed out waiting for Odoo or the AI assistant UI. "
-                "Page errors={!r}; console errors={!r}".format(
-                    page_errors[-10:], console_errors[-20:]
+                "Timed out during {!r}. URL={!r}; title={!r}; login_form={!r}; "
+                "backend_shell={!r}; assistant_launcher_count={!r}; body={!r}; "
+                "page_errors={!r}; console_errors={!r}".format(
+                    stage, page.url, page.title(),
+                    page.locator('input[name="login"]').count(),
+                    page.locator(".o_web_client").count(),
+                    page.get_by_role("button", name="Open AI assistant").count(),
+                    body_text, page_errors[-10:], console_errors[-20:]
                 )
             ) from exc
         finally:
