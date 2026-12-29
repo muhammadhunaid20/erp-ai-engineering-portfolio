@@ -130,22 +130,34 @@ GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app;
 
 DO $$
 BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_class c
+  IF (
+    SELECT count(*)
+    FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_roles r ON r.oid = c.relowner
     WHERE n.nspname = 'public'
-      AND c.relname = 'ai_knowledge_chunks'
+      AND c.relname IN ('ai_knowledge_chunks', 'ai_tool_audit')
       AND r.rolname = 'ai_rag_owner'
-  ) THEN
-    RAISE EXCEPTION 'ai_knowledge_chunks is not owned by ai_rag_owner; refusing to continue';
+  ) <> 2 THEN
+    RAISE EXCEPTION 'Both RAG tables must remain owned by ai_rag_owner; refusing to continue';
   END IF;
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1 FROM pg_roles
     WHERE rolname = 'ai_odoo_app'
-      AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
+      AND rolcanlogin
+      AND NOT rolsuper
+      AND NOT rolcreatedb
+      AND NOT rolcreaterole
+      AND NOT rolbypassrls
   ) THEN
-    RAISE EXCEPTION 'ai_odoo_app unexpectedly has elevated privileges';
+    RAISE EXCEPTION 'ai_odoo_app is missing or has unexpected role privileges';
+  END IF;
+  IF NOT has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'SELECT')
+     OR has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'INSERT')
+     OR has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'UPDATE')
+     OR has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'DELETE')
+     OR has_table_privilege('ai_odoo_app', 'ai_tool_audit', 'SELECT') THEN
+    RAISE EXCEPTION 'ai_odoo_app must have read-only knowledge access and no shared audit access';
   END IF;
 END $$;
 SQL
