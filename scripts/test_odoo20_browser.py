@@ -40,6 +40,10 @@ def backend_urls(base_url):
 
 
 def assert_visible(locator, description):
+    # Owl updates the DOM asynchronously after click/state changes. Wait for
+    # the expected state instead of sampling visibility in the same tick.
+    if not locator.is_visible():
+        locator.wait_for(state="visible", timeout=10000)
     if not locator.is_visible():
         raise AssertionError(description + " is not visible")
 
@@ -138,7 +142,12 @@ def main():
             print("Checked backend paths: " + ", ".join(os.getenv("ODOO20_BROWSER_PATHS", "/web").split(",")))
             print("Checked desktop and 375px mobile viewport; no chat message or ERP mutation was performed.")
         except PlaywrightTimeoutError as exc:
-            raise RuntimeError("Timed out waiting for Odoo or the AI assistant UI") from exc
+            raise RuntimeError(
+                "Timed out waiting for Odoo or the AI assistant UI. "
+                "Page errors={!r}; console errors={!r}".format(
+                    page_errors[-10:], console_errors[-20:]
+                )
+            ) from exc
         finally:
             browser.close()
 
