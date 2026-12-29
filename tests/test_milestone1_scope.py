@@ -54,7 +54,10 @@ def test_odoo20_harness_uses_a_dedicated_least_privilege_runtime_role():
     assert "END $ownership$;" in provision
     assert "Do not transfer ownership of the" in provision
     assert "REASSIGN OWNED BY odoo" not in provision
+    assert "GRANT CONNECT, TEMPORARY ON DATABASE odoo20_ai_test TO ai_odoo_app" in provision
     assert "GRANT USAGE, CREATE ON SCHEMA public TO ai_odoo_app" in provision
+    assert "has_database_privilege('ai_odoo_app', 'odoo20_ai_test', 'CREATE')" in provision
+    assert "ALTER DATABASE odoo20_ai_test OWNER TO ai_odoo_app" not in provision
     assert "GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app" in provision
     assert "Both RAG tables must remain owned by ai_rag_owner" in provision
     assert "has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'SELECT')" in provision
