@@ -26,6 +26,7 @@ class MCPBoundaryTests(unittest.TestCase):
         self.assertIn("CREATE TABLE IF NOT EXISTS ai_tool_audit", migration)
         self.assertIn("CREATE ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS", migration)
         self.assertIn("GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner", migration)
+        self.assertIn("DO $mcp_role$", migration)
         self.assertIn("SET ROLE ai_rag_owner", migration)
         self.assertIn("ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS", migration)
         self.assertIn("RESET ROLE", migration)
