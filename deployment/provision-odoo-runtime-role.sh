@@ -58,13 +58,6 @@ dc() {
 echo "===== Validate Compose configuration ====="
 dc config --quiet
 
-echo "===== Harden existing RAG role attributes before preflight ====="
-dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
-ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
-"
-
 echo "===== Preflight RAG ownership and RLS before stopping Odoo ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" <<'SQL'
 DO $preflight$
@@ -122,6 +115,13 @@ dc exec -T db pg_dump -U odoo -d "$DB_NAME" -Fc > "$BACKUP_FILE"
 test -s "$BACKUP_FILE"
 echo "Backup saved: $BACKUP_FILE"
 
+echo "===== Harden existing RAG role attributes before preflight ====="
+dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
+ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
+"
+
 echo "===== Stop Odoo before transferring application table ownership ====="
 dc stop web
 
@@ -161,6 +161,10 @@ BEGIN
     WHERE c.relowner = 'odoo'::regrole
       AND n.nspname = 'public'
       AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+    ORDER BY CASE c.relkind
+      WHEN 'r' THEN 1 WHEN 'p' THEN 1 WHEN 'v' THEN 2
+      WHEN 'm' THEN 3 WHEN 'f' THEN 4 WHEN 'S' THEN 5 ELSE 6
+    END
       AND NOT EXISTS (
         SELECT 1
         FROM pg_depend d
@@ -222,7 +226,9 @@ BEGIN
   END IF;
 END $$;
 SQL
-ROLE_READY=1
+echo "===== Verify the restricted login can authenticate ====="
+dc exec -e PGPASSWORD="$APP_PASSWORD" -T db psql -X -v ON_ERROR_STOP=1 \
+  -h 127.0.0.1 -U "$APP_ROLE" -d "$DB_NAME" -c "SELECT current_user, current_database();"
 
 echo "===== Verify runtime role flags and RAG ownership ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
@@ -239,6 +245,7 @@ dc run --rm --no-deps web odoo -d "$DB_NAME" -u ai_odoo20 --stop-after-init
 
 echo "===== Start Odoo with the restricted runtime account ====="
 dc up -d web
+ROLE_READY=1
 trap - EXIT
 
 echo "===== Runtime role provisioning completed ====="
