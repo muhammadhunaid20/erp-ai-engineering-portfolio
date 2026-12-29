@@ -82,8 +82,11 @@ BEGIN
         RAISE EXCEPTION 'Odoo role must be non-privileged and read-only on the knowledge table';
     END IF;
 
-    IF owner_can_login OR owner_is_superuser OR owner_can_create_db
-       OR owner_can_create_role OR owner_can_bypass THEN
+    IF owner_can_login IS DISTINCT FROM FALSE
+       OR owner_is_superuser IS DISTINCT FROM FALSE
+       OR owner_can_create_db IS DISTINCT FROM FALSE
+       OR owner_can_create_role IS DISTINCT FROM FALSE
+       OR owner_can_bypass IS DISTINCT FROM FALSE THEN
         RAISE EXCEPTION 'ai_rag_owner must be a non-login, non-privileged owner role';
     END IF;
 END
