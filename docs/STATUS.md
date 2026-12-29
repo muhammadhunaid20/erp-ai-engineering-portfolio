@@ -13,7 +13,7 @@
 | Odoo DB runtime login | Dedicated `ai_odoo_app` provisioning script and Compose configuration committed; conversion in target WSL database still requires operator execution |
 | MCP ERP tools | ERP-record reader remains disabled until verified delegated Odoo identity and native ACL/record-rule enforcement exist |
 | Inventory diagnostics | Bounded, read-only review diagnostics; no automatic posting or financial reconciliation claims |
-| Automated CI | All five jobs passed on implementation revision `0ee78826` in [run #52542676017](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52542676017) |
+| Automated CI | All five jobs passed on implementation revision `f0f62ab9` in [run #52544042921](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52544042921) |
 | Live acceptance | Provider evaluation, browser smoke test, and multi-user/multi-company target-environment checks remain open |
 
 ## Explicit Milestone 1 exclusions
