@@ -31,6 +31,7 @@ Milestone 1 uses the existing shared AI services where required by AI Odoo 20. D
 - [ ] Model access, field access, record rules, allowed companies, and multi-company switching are tested.
 - [ ] Unauthorized requests disclose no record values, identifiers, counts, or existence hints.
 - [ ] Tests cover at least two users, two security roles, and two companies.
+- [ ] The Odoo PostgreSQL runtime login is separate from the bootstrap administrator and has no SUPERUSER, CREATEDB, CREATEROLE, or BYPASSRLS privilege; RAG tables are owned by a NOLOGIN role and Odoo has SELECT-only access to knowledge chunks.
 - [ ] RAG results are scoped by project and company; shared documents are explicitly marked and approved.
 - [ ] RAG is never used as the source of truth for live balances or transactional facts.
 - [ ] MCP ERP-record tools remain disabled until verified caller identity and delegated Odoo authorization are implemented.
