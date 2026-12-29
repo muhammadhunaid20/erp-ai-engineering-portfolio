@@ -24,6 +24,7 @@ ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
 MILESTONE1_BASE_SHA="${MILESTONE1_BASE_SHA:-}"
 PREVIOUS_ADDON_ROOT=""
 PREVIOUS_ADDON_PATH=""
+BROWSER_VENV=""
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
   ODOO_INIT_MODULES="$ODOO_ADDON,stock_account"
 fi
@@ -40,6 +41,9 @@ cleanup() {
   compose down --volumes --remove-orphans >/dev/null 2>&1 || true
   if [[ -n "$PREVIOUS_ADDON_ROOT" ]]; then
     rm -rf "$PREVIOUS_ADDON_ROOT"
+  fi
+  if [[ -n "$BROWSER_VENV" ]]; then
+    rm -rf "$BROWSER_VENV"
   fi
 }
 trap cleanup EXIT INT TERM
@@ -210,7 +214,61 @@ PY
 
   printf 'Verifying project/company RLS using the separate non-owner MCP role...\n'
   compose exec -T db psql -U ai_rag_mcp -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
-  printf 'PASS: %s installed, Odoo RAG retrieval and framework tests passed, and PostgreSQL RLS checks passed.\n' "$ODOO_ADDON"
+  printf 'Creating a disposable non-admin user for browser acceptance...\n'
+  BROWSER_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+  export BROWSER_PASSWORD
+  ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
+  compose run --rm --no-deps -T odoo-test odoo shell --database=ai_odoo_runtime --db_host=db --db_port=5432 --db_user=odoo --db_password=odoo-runtime-test --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
+import os
+from odoo import Command
+
+company = env.company
+groups = [env.ref("base.group_user").id]
+users = env["res.users"].sudo().with_context(no_reset_password=True)
+user = users.search([("login", "=", "ai-browser-qa")], limit=1)
+values = {
+    "name": "AI Odoo 20 Browser QA",
+    "login": "ai-browser-qa",
+    "email": "ai-browser-qa@example.test",
+    "company_id": company.id,
+    "company_ids": [Command.set([company.id])],
+    "group_ids": [Command.set(groups)],
+}
+if user:
+    user.write(values)
+else:
+    user = users.create(values)
+user.write({"password": os.environ["BROWSER_PASSWORD"]})
+env.cr.commit()
+assert user.has_group("base.group_user")
+assert not user.has_group("base.group_system")
+print("Created non-admin browser acceptance user.")
+PY
+
+  printf 'Starting disposable Odoo web service for browser acceptance...\n'
+  compose up -d --wait odoo-web
+  for attempt in $(seq 1 60); do
+    if curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+      break
+    fi
+    sleep 2
+  done
+  if ! curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+    compose logs odoo-web
+    printf 'Odoo web service did not become ready for browser acceptance.\n' >&2
+    exit 1
+  fi
+
+  printf 'Installing Playwright and Chromium for real browser acceptance...\n'
+  BROWSER_VENV="$(mktemp -d)"
+  python3 -m venv "$BROWSER_VENV"
+  "$BROWSER_VENV/bin/pip" install --quiet playwright
+  "$BROWSER_VENV/bin/python" -m playwright install --with-deps chromium
+
+  printf 'Running desktop and mobile assistant checks as a non-admin user...\n'
+  ODOO20_BROWSER_URL="http://127.0.0.1:8069" ODOO20_BROWSER_LOGIN="ai-browser-qa" ODOO20_BROWSER_PASSWORD="$BROWSER_PASSWORD" "$BROWSER_VENV/bin/python" "$ROOT/scripts/test_odoo20_browser.py"
+  unset BROWSER_PASSWORD
+  printf 'PASS: %s installed; framework, RAG, PostgreSQL RLS, and non-admin browser checks passed.\n' "$ODOO_ADDON"
 fi
 if [[ "$ODOO_ADDON" != "ai_odoo20" ]]; then
   printf 'PASS: %s installed and its enabled framework tests completed on Odoo %s.\n' "$ODOO_ADDON" "$ODOO_VERSION"
