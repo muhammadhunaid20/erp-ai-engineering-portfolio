@@ -68,7 +68,7 @@ The Odoo web container must **not** connect as the PostgreSQL bootstrap account.
 2. From the repository root, run:
 
    ```bash
-   ./deployment/provision-odoo-runtime-role.sh
+   bash ./deployment/provision-odoo-runtime-role.sh
    ```
 
 3. The script creates a fresh custom-format database backup, stops only the Odoo web service, creates/updates the restricted login, leaves the database owned by the bootstrap administrator, grants the runtime login only database CONNECT/TEMPORARY and schema USAGE/CREATE privileges, transfers only non-extension application tables/sequences/views previously owned by the bootstrap role, leaves pgvector and its extension objects administrator-owned, grants the Odoo runtime role read-only access to `ai_knowledge_chunks`, verifies that both RAG tables remain owned by `ai_rag_owner`, and upgrades the addon using the restricted login.
