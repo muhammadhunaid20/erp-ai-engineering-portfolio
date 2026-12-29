@@ -12,6 +12,7 @@ END
 $$;
 
 ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
 
 DO $
 BEGIN
@@ -106,8 +107,6 @@ CREATE POLICY ai_tool_audit_project_policy ON ai_tool_audit
     WITH CHECK (project_key = current_setting('app.project_key', true));
 
 RESET ROLE;
-
-GRANT USAGE ON SCHEMA public TO ai_rag_owner;
 
 -- Grant only the permissions needed by each optional consumer. The Odoo
 -- application is read-only on the shared knowledge table; MCP ingestion/search
