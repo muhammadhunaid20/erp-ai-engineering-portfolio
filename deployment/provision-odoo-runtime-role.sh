@@ -125,7 +125,7 @@ BEGIN
   END LOOP;
 END $ownership$;
 GRANT CONNECT ON DATABASE odoo20_ai_test TO ai_odoo_app;
-GRANT USAGE ON SCHEMA public TO ai_odoo_app;
+GRANT USAGE, CREATE ON SCHEMA public TO ai_odoo_app;
 GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app;
 
 DO $$
