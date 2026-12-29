@@ -92,7 +92,7 @@ ALTER DATABASE odoo20_ai_test OWNER TO ai_odoo_app;
 
 -- Transfer Odoo application relations only. Do not transfer ownership of the
 -- pgvector extension or its member objects to the runtime application login.
-DO $
+DO $ownership$
 DECLARE
   item RECORD;
 BEGIN
@@ -123,7 +123,7 @@ BEGIN
       EXECUTE format('ALTER TABLE %I.%I OWNER TO ai_odoo_app', item.nspname, item.relname);
     END IF;
   END LOOP;
-END $;
+END $ownership$;
 GRANT CONNECT ON DATABASE odoo20_ai_test TO ai_odoo_app;
 GRANT USAGE ON SCHEMA public TO ai_odoo_app;
 GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app;
