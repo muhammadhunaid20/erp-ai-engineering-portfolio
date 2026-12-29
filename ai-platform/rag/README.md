@@ -16,8 +16,10 @@ Apply `ai-platform/mcp/migrations/001_knowledge_and_audit.sql` and follow
 ## Current limits / production gates
 
 Only .txt and .md files are supported. PDF/Office extraction, source ACL
-synchronization, ingestion approval UI, malware scanning, retention and production RLS
-role separation remain future work. MCP shared ingestion is disabled unless
+synchronization, ingestion approval UI, malware scanning and retention remain
+future work. The SQL migration provisions a dedicated NOLOGIN RAG table owner,
+forces project/company RLS, gives the Odoo runtime login read-only knowledge
+access, and keeps the MCP login separate from the table owner. MCP shared ingestion is disabled unless
 `RAG_INGEST_ENABLED=true` and `RAG_SHARED_INGEST_APPROVED=true` are both set
 by an administrator. MCP retrieval currently exposes
 shared documents only until verified company/actor context is available.
