@@ -69,7 +69,10 @@ compose up -d --wait db
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
   printf 'Creating the disposable Odoo database as its non-superuser application role...\n'
   compose exec -T db psql -U postgres -d postgres -v ON_ERROR_STOP=1 -c \
-    "CREATE DATABASE ai_odoo_runtime OWNER odoo;"
+    "CREATE DATABASE ai_odoo_runtime OWNER postgres;"
+  compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
+    "GRANT CONNECT, TEMPORARY ON DATABASE ai_odoo_runtime TO odoo; \
+     GRANT USAGE, CREATE ON SCHEMA public TO odoo;"
   printf 'Applying the shared knowledge schema as the database administrator...\n'
   compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/ai-knowledge-migration.sql
   compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
