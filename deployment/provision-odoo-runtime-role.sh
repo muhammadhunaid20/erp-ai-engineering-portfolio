@@ -88,7 +88,6 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_role')
 \gexec
 
 ALTER ROLE ai_odoo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD :'app_password';
-ALTER DATABASE odoo20_ai_test OWNER TO ai_odoo_app;
 
 -- Transfer Odoo application relations only. Do not transfer ownership of the
 -- pgvector extension or its member objects to the runtime application login.
@@ -124,7 +123,7 @@ BEGIN
     END IF;
   END LOOP;
 END $ownership$;
-GRANT CONNECT ON DATABASE odoo20_ai_test TO ai_odoo_app;
+GRANT CONNECT, TEMPORARY ON DATABASE odoo20_ai_test TO ai_odoo_app;
 GRANT USAGE, CREATE ON SCHEMA public TO ai_odoo_app;
 GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app;
 
