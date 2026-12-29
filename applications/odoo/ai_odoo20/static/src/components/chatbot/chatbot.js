@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onPatched, proxy } from "@odoo/owl";
+import { Component, onPatched, proxy, signal } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 
@@ -11,12 +11,14 @@ export class AIOdoo20Chatbot extends Component {
 
     setup() {
         this._assistantWasOpen = false;
+        this.launcherRef = signal.ref();
+        this.composerRef = signal.ref();
         onPatched(() => {
             const isOpen = this.state.isOpen;
             if (isOpen && !this._assistantWasOpen) {
-                this.el.querySelector(".o_ai_odoo20_chatbot_composer textarea")?.focus();
+                this.composerRef()?.focus();
             } else if (!isOpen && this._assistantWasOpen) {
-                this.el.querySelector(".o_ai_odoo20_chatbot_launcher")?.focus();
+                this.launcherRef()?.focus();
             }
             this._assistantWasOpen = isOpen;
         });
