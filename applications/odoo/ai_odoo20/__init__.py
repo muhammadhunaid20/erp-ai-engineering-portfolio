@@ -1,5 +1,8 @@
+from odoo.tools import config
+
 from . import models
 from . import controllers
 
-# Load addon regression tests when Odoo runs with --test-enable.
-from . import tests
+# Regression tests import odoo.tests and must only load in test-enabled runs.
+if config["test_enable"]:
+    from . import tests
