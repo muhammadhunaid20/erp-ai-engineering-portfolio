@@ -66,8 +66,13 @@ echo "Backup saved: $BACKUP_FILE"
 echo "===== Stop Odoo before changing database ownership ====="
 dc stop web
 
+ROLE_READY=0
 restart_web() {
-  dc up -d web >/dev/null 2>&1 || true
+  if [[ "$ROLE_READY" == "1" ]]; then
+    dc up -d web >/dev/null 2>&1 || true
+  else
+    echo "WARNING: Runtime-role verification did not complete; Odoo web remains stopped for safety."
+  fi
 }
 trap restart_web EXIT
 
@@ -110,6 +115,7 @@ BEGIN
   END IF;
 END $$;
 SQL
+ROLE_READY=1
 
 echo "===== Verify runtime role flags and RAG ownership ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
