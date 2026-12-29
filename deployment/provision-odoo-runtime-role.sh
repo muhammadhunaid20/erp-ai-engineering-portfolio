@@ -109,7 +109,6 @@ BEGIN
       AND NOT rolsuper
       AND NOT rolcreatedb
       AND NOT rolcreaterole
-      AND NOT rolinherit
       AND NOT rolbypassrls
   ) INTO mcp_role_valid;
 
@@ -132,7 +131,7 @@ dc exec -T db pg_dump -U odoo -d "$DB_NAME" -Fc > "$BACKUP_FILE"
 test -s "$BACKUP_FILE"
 echo "Backup saved: $BACKUP_FILE"
 
-echo "===== Harden existing RAG role attributes before preflight ====="
+echo "===== Harden existing RAG role attributes after backup ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
 ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
@@ -241,7 +240,7 @@ dc exec -e PGPASSWORD="$APP_PASSWORD" -T db psql -X -v ON_ERROR_STOP=1 \
 
 echo "===== Verify runtime role flags and RAG ownership ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
-SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
+SELECT rolname, rolinherit, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
 FROM pg_roles WHERE rolname IN ('odoo','ai_odoo_app','ai_rag_owner','ai_rag_mcp');
 SELECT c.relname, pg_get_userbyid(c.relowner) AS owner,
        c.relrowsecurity, c.relforcerowsecurity
