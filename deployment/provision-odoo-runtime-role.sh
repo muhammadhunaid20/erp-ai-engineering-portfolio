@@ -8,7 +8,7 @@ cd "$ROOT"
 
 COMPOSE_FILE="deployment/compose.yaml"
 ENV_FILE="deployment/.env"
-DB_NAME="${ODOO_DATABASE:-odoo20_ai_test}"
+DB_NAME="odoo20_ai_test"
 APP_ROLE="ai_odoo_app"
 BACKUP_FILE="$HOME/odoo20-before-runtime-role-$(date +%Y%m%d-%H%M%S).dump"
 
@@ -72,8 +72,9 @@ restart_web() {
 trap restart_web EXIT
 
 echo "===== Provision restricted runtime role and grants ====="
-dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" \
-  -v app_password="$APP_PASSWORD" -v app_role="$APP_ROLE" <<'SQL'
+dc exec -e APP_PASSWORD="$APP_PASSWORD" -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" \
+  -v app_role="$APP_ROLE" <<'SQL'
+\getenv app_password APP_PASSWORD
 SELECT format(
   'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD %L',
   :'app_role', :'app_password'
