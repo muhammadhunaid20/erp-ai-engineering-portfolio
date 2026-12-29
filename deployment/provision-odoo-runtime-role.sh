@@ -58,12 +58,28 @@ dc() {
 echo "===== Validate Compose configuration ====="
 dc config --quiet
 
+echo "===== Harden existing RAG role attributes before preflight ====="
+dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" <<'SQL'
+DO $role_hardening$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_owner') THEN
+    ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+    EXECUTE 'GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner';
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_mcp') THEN
+    ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+  END IF;
+END
+$role_hardening$;
+SQL
+
 echo "===== Preflight RAG ownership and RLS before stopping Odoo ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" <<'SQL'
 DO $preflight$
 DECLARE
   valid_rag_tables INTEGER;
   owner_login BOOLEAN;
+  owner_inherit BOOLEAN;
   owner_superuser BOOLEAN;
   owner_createdb BOOLEAN;
   owner_createrole BOOLEAN;
@@ -80,8 +96,8 @@ BEGIN
     AND c.relrowsecurity
     AND c.relforcerowsecurity;
 
-  SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
-    INTO owner_login, owner_superuser, owner_createdb, owner_createrole, owner_bypassrls
+  SELECT rolcanlogin, rolinherit, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
+    INTO owner_login, owner_inherit, owner_superuser, owner_createdb, owner_createrole, owner_bypassrls
     FROM pg_roles WHERE rolname = 'ai_rag_owner';
 
   SELECT EXISTS (
@@ -97,6 +113,7 @@ BEGIN
 
   IF valid_rag_tables <> 2
      OR owner_login IS DISTINCT FROM FALSE
+     OR owner_inherit IS DISTINCT FROM FALSE
      OR owner_superuser IS DISTINCT FROM FALSE
      OR owner_createdb IS DISTINCT FROM FALSE
      OR owner_createrole IS DISTINCT FROM FALSE
