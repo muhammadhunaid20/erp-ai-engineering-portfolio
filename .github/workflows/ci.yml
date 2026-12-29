@@ -80,6 +80,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate Odoo runtime-role provisioning script syntax
+        run: bash -n deployment/provision-odoo-runtime-role.sh
       - name: Validate shared AI services Compose
         run: docker compose -f deployment/ai-services.compose.yaml config -q
       - name: Validate Odoo 20 integration-test Compose
