@@ -73,7 +73,7 @@ jobs:
       - name: Install AI Odoo 20 addon and run Odoo framework tests
         env:
           ODOO_VERSION: '20.0'
-          MILESTONE1_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MILESTONE1_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bash ./scripts/test_odoo_runtime.sh
 
   deployment-validation:
