@@ -7,8 +7,16 @@ DECLARE
     is_superuser BOOLEAN;
     can_bypass BOOLEAN;
     odoo_is_superuser BOOLEAN;
+    odoo_can_create_db BOOLEAN;
+    odoo_can_create_role BOOLEAN;
     odoo_can_bypass BOOLEAN;
+    owner_can_login BOOLEAN;
+    owner_is_superuser BOOLEAN;
+    owner_can_create_db BOOLEAN;
+    owner_can_create_role BOOLEAN;
+    owner_can_bypass BOOLEAN;
     knowledge_owner TEXT;
+    audit_owner TEXT;
     knowledge_rls_enabled BOOLEAN;
     knowledge_rls_forced BOOLEAN;
     audit_rls_enabled BOOLEAN;
@@ -27,6 +35,12 @@ BEGIN
     SELECT tableowner INTO knowledge_owner
       FROM pg_tables
      WHERE schemaname = 'public' AND tablename = 'ai_knowledge_chunks';
+    SELECT tableowner INTO audit_owner
+      FROM pg_tables
+     WHERE schemaname = 'public' AND tablename = 'ai_tool_audit';
+    IF knowledge_owner <> 'ai_rag_owner' OR audit_owner <> 'ai_rag_owner' THEN
+        RAISE EXCEPTION 'Both RAG tables must be owned by the dedicated ai_rag_owner role';
+    END IF;
     IF knowledge_owner = current_user THEN
         RAISE EXCEPTION 'MCP application role must not own the knowledge table';
     END IF;
@@ -49,17 +63,28 @@ BEGIN
         RAISE EXCEPTION 'Both knowledge and audit tables must ENABLE and FORCE row-level security';
     END IF;
 
-    SELECT rolsuper, rolbypassrls
-      INTO odoo_is_superuser, odoo_can_bypass
+    SELECT rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
+      INTO odoo_is_superuser, odoo_can_create_db, odoo_can_create_role, odoo_can_bypass
       FROM pg_roles
      WHERE rolname = 'odoo';
 
-    IF odoo_is_superuser OR odoo_can_bypass
+    SELECT rolcanlogin, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
+      INTO owner_can_login, owner_is_superuser, owner_can_create_db,
+           owner_can_create_role, owner_can_bypass
+      FROM pg_roles
+     WHERE rolname = 'ai_rag_owner';
+
+    IF odoo_is_superuser OR odoo_can_create_db OR odoo_can_create_role OR odoo_can_bypass
        OR knowledge_owner = 'odoo'
        OR NOT has_table_privilege('odoo', 'ai_knowledge_chunks', 'SELECT')
        OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'INSERT')
        OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'DELETE') THEN
-        RAISE EXCEPTION 'Odoo role must be non-superuser and read-only on the knowledge table';
+        RAISE EXCEPTION 'Odoo role must be non-privileged and read-only on the knowledge table';
+    END IF;
+
+    IF owner_can_login OR owner_is_superuser OR owner_can_create_db
+       OR owner_can_create_role OR owner_can_bypass THEN
+        RAISE EXCEPTION 'ai_rag_owner must be a non-login, non-privileged owner role';
     END IF;
 END
 $$;
