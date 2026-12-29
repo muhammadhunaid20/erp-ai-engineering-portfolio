@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Provision a non-superuser Odoo runtime role without replacing the database.
+# Run from the repository root after copying deployment/.env.example to deployment/.env.
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$ROOT"
+
+COMPOSE_FILE="deployment/compose.yaml"
+ENV_FILE="deployment/.env"
+DB_NAME="${ODOO_DATABASE:-odoo20_ai_test}"
+APP_ROLE="ai_odoo_app"
+BACKUP_FILE="$HOME/odoo20-before-runtime-role-$(date +%Y%m%d-%H%M%S).dump"
+
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "ERROR: $ENV_FILE is missing. Copy deployment/.env.example and set both passwords."
+  exit 1
+fi
+if ! command -v openssl >/dev/null 2>&1; then
+  echo "ERROR: openssl is required to generate a strong runtime password."
+  exit 1
+fi
+
+# Read the simple KEY=value format used by deployment/.env without sourcing it.
+read_env_value() {
+  local key="$1"
+  awk -F= -v key="$key" '$1 == key {sub(/^[^=]*=/, ""); print; exit}' "$ENV_FILE"
+}
+ADMIN_PASSWORD="$(read_env_value POSTGRES_PASSWORD)"
+if [[ -z "$ADMIN_PASSWORD" || "$ADMIN_PASSWORD" == replace_with_* ]]; then
+  echo "ERROR: Set a real POSTGRES_PASSWORD in $ENV_FILE first."
+  exit 1
+fi
+
+APP_PASSWORD="$(openssl rand -hex 32)"
+chmod 600 "$ENV_FILE"
+cp "$ENV_FILE" "$ENV_FILE.backup.$(date +%Y%m%d-%H%M%S)"
+
+# Update/add only the runtime variables while preserving the admin credential.
+tmp_file="$(mktemp)"
+awk -v user="$APP_ROLE" -v pass="$APP_PASSWORD" '
+  BEGIN { user_done=0; pass_done=0 }
+  /^ODOO_DB_USER=/ { if (!user_done) print "ODOO_DB_USER=" user; user_done=1; next }
+  /^ODOO_DB_PASSWORD=/ { if (!pass_done) print "ODOO_DB_PASSWORD=" pass; pass_done=1; next }
+  { print }
+  END {
+    if (!user_done) print "ODOO_DB_USER=" user
+    if (!pass_done) print "ODOO_DB_PASSWORD=" pass
+  }
+' "$ENV_FILE" > "$tmp_file"
+install -m 600 "$tmp_file" "$ENV_FILE"
+rm -f "$tmp_file"
+
+dc() {
+  docker compose --env-file "$ENV_FILE" -f "$COMPOSE_FILE" "$@"
+}
+
+echo "===== Validate Compose configuration ====="
+dc config --quiet
+
+echo "===== Create a fresh database backup ====="
+dc exec -T db pg_dump -U odoo -d "$DB_NAME" -Fc > "$BACKUP_FILE"
+test -s "$BACKUP_FILE"
+echo "Backup saved: $BACKUP_FILE"
+
+echo "===== Stop Odoo before changing database ownership ====="
+dc stop web
+
+restart_web() {
+  dc up -d web >/dev/null 2>&1 || true
+}
+trap restart_web EXIT
+
+echo "===== Provision restricted runtime role and grants ====="
+dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" \
+  -v app_password="$APP_PASSWORD" -v app_role="$APP_ROLE" <<'SQL'
+SELECT format(
+  'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD %L',
+  :'app_role', :'app_password'
+)
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_role')
+\gexec
+
+ALTER ROLE ai_odoo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD :'app_password';
+REASSIGN OWNED BY odoo TO ai_odoo_app;
+ALTER DATABASE odoo20_ai_test OWNER TO ai_odoo_app;
+GRANT CONNECT ON DATABASE odoo20_ai_test TO ai_odoo_app;
+GRANT USAGE ON SCHEMA public TO ai_odoo_app;
+GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_roles r ON r.oid = c.relowner
+    WHERE n.nspname = 'public'
+      AND c.relname = 'ai_knowledge_chunks'
+      AND r.rolname = 'ai_rag_owner'
+  ) THEN
+    RAISE EXCEPTION 'ai_knowledge_chunks is not owned by ai_rag_owner; refusing to continue';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname = 'ai_odoo_app'
+      AND (rolsuper OR rolcreatedb OR rolcreaterole OR rolbypassrls)
+  ) THEN
+    RAISE EXCEPTION 'ai_odoo_app unexpectedly has elevated privileges';
+  END IF;
+END $$;
+SQL
+
+echo "===== Verify runtime role flags and RAG ownership ====="
+dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
+SELECT rolname, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls
+FROM pg_roles WHERE rolname IN ('odoo','ai_odoo_app','ai_rag_owner','ai_rag_mcp');
+SELECT c.relname, pg_get_userbyid(c.relowner) AS owner,
+       c.relrowsecurity, c.relforcerowsecurity
+FROM pg_class c
+WHERE c.relname IN ('ai_knowledge_chunks','ai_tool_audit');
+"
+
+echo "===== Upgrade addon using the restricted runtime account ====="
+dc run --rm --no-deps web odoo -d "$DB_NAME" -u ai_odoo20 --stop-after-init
+
+echo "===== Start Odoo with the restricted runtime account ====="
+dc up -d web
+trap - EXIT
+
+echo "===== Runtime role provisioning completed ====="
+echo "Database backup: $BACKUP_FILE"
+echo "Runtime login: $APP_ROLE"
+echo "The bootstrap role 'odoo' remains an administrator; do not use it for the web service."
