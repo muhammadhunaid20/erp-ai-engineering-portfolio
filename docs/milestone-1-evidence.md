@@ -4,13 +4,13 @@
 
 - Scope: AI Odoo 20 and only the shared AI services required by that adapter.
 - Current PR: [#18 — Milestone 1 completion](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), base branch `develop`.
-- Latest CI-verified implementation revision: `0ee78826da23f07f85570170460090e2d2c59f52`.
+- Latest CI-verified implementation revision: `f0f62ab9f280345f2dd67918a218eac5176532cd`.
 - Addon version at this revision: `20.0.1.12.0`.
 - Explicit exclusions: AI Odoo 19, AI ERPNext 15, AI ERPNext 16, and unverified Odoo Enterprise-specific behavior.
 
 ## Automated verification — passed
 
-The latest CI-verified implementation revision `0ee78826da23f07f85570170460090e2d2c59f52` passed [GitHub Actions run #52542676017](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52542676017). All five jobs passed: Python 3.10, 3.11, and 3.12 validation; Odoo 20 runtime validation; and deployment validation. The earlier runs [#51971040793](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971040793) and [#51971033899](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971033899) remain historical passing evidence for the earlier `a5e0603` revision.
+The latest CI-verified implementation revision `f0f62ab9f280345f2dd67918a218eac5176532cd` passed [GitHub Actions run #52544042921](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52544042921). All five jobs passed: Python 3.10, 3.11, and 3.12 validation; Odoo 20 runtime validation; and deployment validation. The earlier runs [#51971040793](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971040793) and [#51971033899](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971033899) remain historical passing evidence for the earlier `a5e0603` revision.
 
 The Odoo 20 runtime job in the preceding successful run [#51970729029](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51970729029) reported:
 - 22 framework tests on clean install: 0 failures, 0 errors.
@@ -64,4 +64,4 @@ These items must not be represented as completed solely because code and CI chec
 
 ## Release status
 
-Automated CI is green on PR #18 implementation revision `0ee78826da23f07f85570170460090e2d2c59f52` (run #52542676017). Milestone 1 is **not yet locally accepted or ready to merge**: live provider evaluation, live browser verification, and target-environment security/multi-user checks remain outstanding. The local database upgrade and acceptance checks must be performed only after a verified backup. PR #18 remains a draft and has not been merged into `develop` or `main`.
+Automated CI is green on PR #18 implementation revision `f0f62ab9f280345f2dd67918a218eac5176532cd` (run #52544042921). Milestone 1 is **not yet locally accepted or ready to merge**: live provider evaluation, live browser verification, and target-environment security/multi-user checks remain outstanding. The local database upgrade and acceptance checks must be performed only after a verified backup. PR #18 remains a draft and has not been merged into `develop` or `main`.
