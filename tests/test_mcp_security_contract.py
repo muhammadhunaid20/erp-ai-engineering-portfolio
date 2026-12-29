@@ -24,6 +24,10 @@ class MCPBoundaryTests(unittest.TestCase):
         migration = (ROOT / "ai-platform/mcp/migrations/001_knowledge_and_audit.sql").read_text()
         dataset = ROOT / "ai-platform/evaluations/datasets/erp_ai_smoke.jsonl"
         self.assertIn("CREATE TABLE IF NOT EXISTS ai_tool_audit", migration)
+        self.assertIn("CREATE ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS", migration)
+        self.assertIn("SET ROLE ai_rag_owner", migration)
+        self.assertIn("RESET ROLE", migration)
+        self.assertIn("GRANT SELECT ON ai_knowledge_chunks TO ai_odoo_app", migration)
         self.assertIn("ENABLE ROW LEVEL SECURITY", migration)
         self.assertIn("FORCE ROW LEVEL SECURITY", migration)
         self.assertIn("shared_approved BOOLEAN NOT NULL DEFAULT FALSE", migration)
@@ -33,6 +37,9 @@ class MCPBoundaryTests(unittest.TestCase):
         self.assertIn("Shared knowledge ingestion requires explicit administrator approval", server)
         self.assertTrue(dataset.exists())
         self.assertGreaterEqual(len(dataset.read_text().splitlines()), 5)
+        rls_test = (ROOT / "deployment/tests/verify_rag_rls.sql").read_text()
+        self.assertIn("Both RAG tables must be owned by the dedicated ai_rag_owner role", rls_test)
+        self.assertIn("Odoo role must be non-privileged and read-only", rls_test)
 
 
 if __name__ == "__main__":
