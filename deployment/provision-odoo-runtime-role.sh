@@ -68,6 +68,7 @@ DECLARE
   owner_createdb BOOLEAN;
   owner_createrole BOOLEAN;
   owner_bypassrls BOOLEAN;
+  mcp_role_valid BOOLEAN;
 BEGIN
   SELECT count(*) INTO valid_rag_tables
   FROM pg_class c
@@ -83,13 +84,25 @@ BEGIN
     INTO owner_login, owner_superuser, owner_createdb, owner_createrole, owner_bypassrls
     FROM pg_roles WHERE rolname = 'ai_rag_owner';
 
+  SELECT EXISTS (
+    SELECT 1 FROM pg_roles
+    WHERE rolname = 'ai_rag_mcp'
+      AND rolcanlogin
+      AND NOT rolsuper
+      AND NOT rolcreatedb
+      AND NOT rolcreaterole
+      AND NOT rolinherit
+      AND NOT rolbypassrls
+  ) INTO mcp_role_valid;
+
   IF valid_rag_tables <> 2
      OR owner_login IS DISTINCT FROM FALSE
      OR owner_superuser IS DISTINCT FROM FALSE
      OR owner_createdb IS DISTINCT FROM FALSE
      OR owner_createrole IS DISTINCT FROM FALSE
-     OR owner_bypassrls IS DISTINCT FROM FALSE THEN
-    RAISE EXCEPTION 'RAG owner/RLS preflight failed; Odoo was not stopped or changed';
+     OR owner_bypassrls IS DISTINCT FROM FALSE
+     OR mcp_role_valid IS DISTINCT FROM TRUE THEN
+    RAISE EXCEPTION 'RAG owner/MCP role/RLS preflight failed; Odoo was not stopped or changed';
   END IF;
 END
 $preflight$;
@@ -100,7 +113,7 @@ dc exec -T db pg_dump -U odoo -d "$DB_NAME" -Fc > "$BACKUP_FILE"
 test -s "$BACKUP_FILE"
 echo "Backup saved: $BACKUP_FILE"
 
-echo "===== Stop Odoo before changing database ownership ====="
+echo "===== Stop Odoo before transferring application table ownership ====="
 dc stop web
 
 ROLE_READY=0
