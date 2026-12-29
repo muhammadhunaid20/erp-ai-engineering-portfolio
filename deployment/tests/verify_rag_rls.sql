@@ -76,6 +76,9 @@ BEGIN
 
     IF odoo_is_superuser OR odoo_can_create_db OR odoo_can_create_role OR odoo_can_bypass
        OR knowledge_owner = 'odoo'
+       OR has_database_privilege('odoo', current_database(), 'CREATE')
+       OR NOT has_database_privilege('odoo', current_database(), 'CONNECT')
+       OR NOT has_database_privilege('odoo', current_database(), 'TEMPORARY')
        OR NOT has_table_privilege('odoo', 'ai_knowledge_chunks', 'SELECT')
        OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'INSERT')
        OR has_table_privilege('odoo', 'ai_knowledge_chunks', 'DELETE') THEN
