@@ -4,13 +4,13 @@
 
 - Scope: AI Odoo 20 and only the shared AI services required by that adapter.
 - Current PR: [#18 — Milestone 1 completion](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), base branch `develop`.
-- Evidence revision: `a5e0603e21f84ae5bffd1be52af8d02ea824b60a`.
+- Latest CI-verified implementation revision: `0ee78826da23f07f85570170460090e2d2c59f52`.
 - Addon version at this revision: `20.0.1.12.0`.
 - Explicit exclusions: AI Odoo 19, AI ERPNext 15, AI ERPNext 16, and unverified Odoo Enterprise-specific behavior.
 
 ## Automated verification — passed
 
-The latest push and pull-request workflow runs on the evidence revision are [#51971040793](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971040793) and [#51971033899](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971033899). All five jobs passed in each run: Python 3.10, 3.11, and 3.12 validation; Odoo 20 runtime validation; and deployment validation.
+The latest CI-verified implementation revision `0ee78826da23f07f85570170460090e2d2c59f52` passed [GitHub Actions run #52542676017](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52542676017). All five jobs passed: Python 3.10, 3.11, and 3.12 validation; Odoo 20 runtime validation; and deployment validation. The earlier runs [#51971040793](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971040793) and [#51971033899](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971033899) remain historical passing evidence for the earlier `a5e0603` revision.
 
 The Odoo 20 runtime job in the preceding successful run [#51970729029](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51970729029) reported:
 - 22 framework tests on clean install: 0 failures, 0 errors.
@@ -21,7 +21,7 @@ The Odoo 20 runtime job in the preceding successful run [#51970729029](https://g
 - Project/company RLS checks using a separate non-owner MCP role.
 - pgvector RAG retrieval and deployment validation.
 
-The latest two runs confirm that all five workflow jobs also pass on the current `a5e0603` revision. The detailed test counts above are from the preceding successful runtime run and are not represented as new counts for the latest runs.
+The latest run also completed the disposable Odoo 20 lifecycle and PostgreSQL RLS checks, including the dedicated `ai_rag_owner` table owner, a non-superuser Odoo runtime role without database CREATE privilege, read-only Odoo access to knowledge chunks, and separate non-owner MCP access. The historical 22-install/20-upgrade test counts above are retained as counts from the earlier run; the current run is not assigned those counts.
 
 ## Verified implementation areas
 
@@ -32,6 +32,8 @@ The latest two runs confirm that all five workflow jobs also pass on the current
 - Payload-free audit metadata for chat, history, provider tests/errors, invalid output, and conversation deletion.
 - Bounded model output and validation of citations against retrieved source/chunk pairs.
 - Project/company-scoped pgvector retrieval with approved-shared-document policy and graceful retrieval failure handling.
+- PostgreSQL migration creates/hardens a NOLOGIN `ai_rag_owner`, keeps the pgvector extension administrator-owned, and grants only scoped permissions to Odoo and MCP logins.
+- Odoo runtime database provisioning keeps database ownership with the bootstrap administrator; the application login receives CONNECT/TEMPORARY, schema USAGE/CREATE, ownership of Odoo application relations, and SELECT-only access to knowledge chunks.
 - Payroll/salary requests are blocked by a deterministic Community-scope response before ERP context retrieval, RAG, or LLM invocation.
 - Trial Balance versus Stock Balance/Inventory Valuation requests are explicitly declined until complete, comparable report-engine data is available.
 - Reporting-date requests do not treat today's date as proof of the latest reporting period.
@@ -45,7 +47,7 @@ These items must not be represented as completed solely because code and CI chec
 
 1. **Live model evaluation:** run the evaluation dataset against a real configured Ollama/OpenAI/Anthropic endpoint on this PR revision.
 2. **Browser-level UX/accessibility:** run `scripts/test_odoo20_browser.py` against the user's live Odoo 20 instance using a non-admin test user. CI tests the harness/preflight but does not execute a full live browser session.
-3. **Target deployment security:** verify actual database role attributes/grants, RLS, secret provisioning, provider endpoint reachability, and backups in the target environment.
+3. **Target deployment security:** run the new `deployment/provision-odoo-runtime-role.sh` against the backed-up WSL database, then verify actual database role attributes/grants, RLS, secret provisioning, provider endpoint reachability, and backups in the target environment.
 4. **Multi-user/company acceptance:** verify record-rule and company isolation with representative non-admin users and target data.
 5. **Complete financial reconciliation:** not implemented in this milestone. Bounded ORM samples are not sufficient to calculate or claim complete Trial Balance versus Stock Balance/Inventory Valuation totals.
 6. **MCP ERP-record access:** intentionally disabled pending verified delegated identity and native Odoo authorization.
@@ -62,4 +64,4 @@ These items must not be represented as completed solely because code and CI chec
 
 ## Release status
 
-Automated CI is green on PR #18 revision `a5e0603`. Milestone 1 is **not yet locally accepted or ready to merge**: live provider evaluation, live browser verification, and target-environment security/multi-user checks remain outstanding. The local database upgrade and acceptance checks must be performed only after a verified backup. PR #18 remains a draft and has not been merged into `develop` or `main`.
+Automated CI is green on PR #18 implementation revision `0ee78826da23f07f85570170460090e2d2c59f52` (run #52542676017). Milestone 1 is **not yet locally accepted or ready to merge**: live provider evaluation, live browser verification, and target-environment security/multi-user checks remain outstanding. The local database upgrade and acceptance checks must be performed only after a verified backup. PR #18 remains a draft and has not been merged into `develop` or `main`.
