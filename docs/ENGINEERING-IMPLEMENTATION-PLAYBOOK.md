@@ -11,7 +11,7 @@ and stores source, SHA-256, chunk index, project, company and metadata alongside
 the vector. Default embedding model: `nomic-embed-text` (768 dimensions).
 
 1. Start the existing PostgreSQL/pgvector and Ollama services.
-2. Pull the embedding model: `docker compose -f deployment/compose.yaml exec ollama ollama pull nomic-embed-text`.
+2. Pull the embedding model: `docker compose -f deployment/ai-services.compose.yaml exec ollama ollama pull nomic-embed-text`.
 3. Apply `ai-platform/mcp/migrations/001_knowledge_and_audit.sql` to the dedicated AI database.
 4. Set `OLLAMA_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS=768` and PostgreSQL credentials.
 5. Call `ingest_file(conn, project_key=..., path=..., company_id=...)`.
