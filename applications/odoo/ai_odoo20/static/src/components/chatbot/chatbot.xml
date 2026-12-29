@@ -117,7 +117,7 @@
 
                 <form class="o_ai_odoo20_chatbot_composer" t-on-submit.prevent="() => this.sendMessage()">
                     <textarea
-                        t-model.proxy="this.state.prompt"
+                        t-model="this.prompt"
                         t-att-disabled="this.state.loadingHistory"
                         rows="2"
                         maxlength="4000"
@@ -128,7 +128,7 @@
                     <button
                         type="submit"
                         class="o_ai_odoo20_send"
-                        t-att-disabled="this.state.sending || this.state.loadingHistory || !this.state.prompt.trim()"
+                        t-att-disabled="this.state.sending || this.state.loadingHistory || !this.prompt().trim()"
                         aria-label="Send message">
                         <i class="fa fa-paper-plane" aria-hidden="true"/>
                     </button>
