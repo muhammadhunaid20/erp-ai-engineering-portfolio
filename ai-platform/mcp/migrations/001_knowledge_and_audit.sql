@@ -1,6 +1,38 @@
--- Apply once to the dedicated AI knowledge database.
--- Default dimensions match nomic-embed-text. Keep EMBEDDING_DIMENSIONS in sync.
+-- Apply as a PostgreSQL database administrator to the dedicated AI knowledge database.
+-- pgvector remains owned by the bootstrap/database administrator. Application tables
+-- are owned by a separate NOLOGIN role so neither Odoo nor MCP can bypass RLS.
 CREATE EXTENSION IF NOT EXISTS vector;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_owner') THEN
+        EXECUTE 'CREATE ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS';
+    END IF;
+END
+$$;
+
+ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
+
+-- If this migration is re-applied to an older installation, move existing RAG
+-- tables and their serial sequences to the dedicated owner before using SET ROLE.
+DO $$
+BEGIN
+    IF to_regclass('public.ai_knowledge_chunks') IS NOT NULL THEN
+        ALTER TABLE public.ai_knowledge_chunks OWNER TO ai_rag_owner;
+    END IF;
+    IF to_regclass('public.ai_tool_audit') IS NOT NULL THEN
+        ALTER TABLE public.ai_tool_audit OWNER TO ai_rag_owner;
+    END IF;
+    IF to_regclass('public.ai_knowledge_chunks_id_seq') IS NOT NULL THEN
+        ALTER SEQUENCE public.ai_knowledge_chunks_id_seq OWNER TO ai_rag_owner;
+    END IF;
+    IF to_regclass('public.ai_tool_audit_id_seq') IS NOT NULL THEN
+        ALTER SEQUENCE public.ai_tool_audit_id_seq OWNER TO ai_rag_owner;
+    END IF;
+END
+$$;
+
+SET ROLE ai_rag_owner;
 
 CREATE TABLE IF NOT EXISTS ai_knowledge_chunks (
     id BIGSERIAL PRIMARY KEY,
@@ -38,9 +70,7 @@ CREATE TABLE IF NOT EXISTS ai_tool_audit (
 CREATE INDEX IF NOT EXISTS ai_tool_audit_scope_time_idx
     ON ai_tool_audit(project_key, company_id, created_at DESC);
 
--- Isolation is enforced in every retrieval query, not only by RLS.
--- Production deployments must use a non-owner DB role and enable RLS as an
--- additional defence; never grant the application role BYPASSRLS.
+-- Enforce project/company scope in PostgreSQL as defence in depth.
 ALTER TABLE ai_knowledge_chunks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE ai_knowledge_chunks FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS ai_knowledge_project_company_policy ON ai_knowledge_chunks;
@@ -66,3 +96,31 @@ DROP POLICY IF EXISTS ai_tool_audit_project_policy ON ai_tool_audit;
 CREATE POLICY ai_tool_audit_project_policy ON ai_tool_audit
     USING (project_key = current_setting('app.project_key', true))
     WITH CHECK (project_key = current_setting('app.project_key', true));
+
+RESET ROLE;
+
+GRANT USAGE ON SCHEMA public TO ai_rag_owner;
+
+-- Grant only the permissions needed by each optional consumer. The Odoo
+-- application is read-only on the shared knowledge table; MCP ingestion/search
+-- uses its own restricted login and remains subject to FORCE ROW LEVEL SECURITY.
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_mcp') THEN
+        EXECUTE 'GRANT USAGE ON SCHEMA public TO ai_rag_mcp';
+        EXECUTE 'GRANT SELECT, INSERT, DELETE ON ai_knowledge_chunks TO ai_rag_mcp';
+        EXECUTE 'GRANT SELECT, INSERT ON ai_tool_audit TO ai_rag_mcp';
+        EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE ai_knowledge_chunks_id_seq TO ai_rag_mcp';
+        EXECUTE 'GRANT USAGE, SELECT ON SEQUENCE ai_tool_audit_id_seq TO ai_rag_mcp';
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_odoo_app') THEN
+        EXECUTE 'GRANT USAGE ON SCHEMA public TO ai_odoo_app';
+        EXECUTE 'GRANT SELECT ON ai_knowledge_chunks TO ai_odoo_app';
+    END IF;
+    -- The disposable Odoo 20 CI harness uses the dedicated role name "odoo".
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'odoo') THEN
+        EXECUTE 'GRANT USAGE ON SCHEMA public TO odoo';
+        EXECUTE 'GRANT SELECT ON ai_knowledge_chunks TO odoo';
+    END IF;
+END
+$$;
