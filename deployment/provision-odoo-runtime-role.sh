@@ -129,6 +129,11 @@ dc exec -T db pg_dump -U odoo -d "$DB_NAME" -Fc > "$BACKUP_FILE"
 test -s "$BACKUP_FILE"
 echo "Backup saved: $BACKUP_FILE"
 
+# From this point onward PostgreSQL role state may change. Keep the newly
+# generated runtime credential in deployment/.env on failure so the operator
+# can recover using the backup; do not restore a stale pre-provisioning file.
+DB_CHANGES_STARTED=1
+
 echo "===== Harden existing RAG role attributes after backup ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
 ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
@@ -138,8 +143,6 @@ GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
 
 echo "===== Stop Odoo before transferring application table ownership ====="
 dc stop web
-
-DB_CHANGES_STARTED=1
 
 echo "===== Provision restricted runtime role and grants ====="
 dc exec -e APP_PASSWORD="$APP_PASSWORD" -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" \
