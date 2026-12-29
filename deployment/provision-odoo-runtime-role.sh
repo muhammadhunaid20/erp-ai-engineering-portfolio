@@ -59,19 +59,11 @@ echo "===== Validate Compose configuration ====="
 dc config --quiet
 
 echo "===== Harden existing RAG role attributes before preflight ====="
-dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" <<'SQL'
-DO $role_hardening$
-BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_owner') THEN
-    ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-    EXECUTE 'GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner';
-  END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_mcp') THEN
-    ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-  END IF;
-END
-$role_hardening$;
-SQL
+dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
+ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
+"
 
 echo "===== Preflight RAG ownership and RLS before stopping Odoo ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" <<'SQL'
