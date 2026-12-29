@@ -34,7 +34,24 @@ fi
 
 APP_PASSWORD="$(openssl rand -hex 32)"
 chmod 600 "$ENV_FILE"
-cp "$ENV_FILE" "$ENV_FILE.backup.$(date +%Y%m%d-%H%M%S)"
+ENV_BACKUP_FILE="$ENV_FILE.backup.$(date +%Y%m%d-%H%M%S)"
+cp "$ENV_FILE" "$ENV_BACKUP_FILE"
+DB_CHANGES_STARTED=0
+ROLE_READY=0
+
+cleanup() {
+  if [[ "$DB_CHANGES_STARTED" == "0" ]]; then
+    cp "$ENV_BACKUP_FILE" "$ENV_FILE"
+    chmod 600 "$ENV_FILE"
+    echo "Restored the previous deployment/.env; no database role conversion was started."
+  fi
+  if [[ "$ROLE_READY" == "1" ]]; then
+    dc up -d web >/dev/null 2>&1 || true
+  else
+    echo "WARNING: Odoo web was not restarted automatically. Review the error and backup before proceeding."
+  fi
+}
+trap cleanup EXIT
 
 # Update/add only the runtime variables while preserving the admin credential.
 tmp_file="$(mktemp)"
@@ -125,15 +142,7 @@ GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
 echo "===== Stop Odoo before transferring application table ownership ====="
 dc stop web
 
-ROLE_READY=0
-restart_web() {
-  if [[ "$ROLE_READY" == "1" ]]; then
-    dc up -d web >/dev/null 2>&1 || true
-  else
-    echo "WARNING: Runtime-role verification did not complete; Odoo web remains stopped for safety."
-  fi
-}
-trap restart_web EXIT
+DB_CHANGES_STARTED=1
 
 echo "===== Provision restricted runtime role and grants ====="
 dc exec -e APP_PASSWORD="$APP_PASSWORD" -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" \
