@@ -12,16 +12,19 @@ the vector. Default embedding model: `nomic-embed-text` (768 dimensions).
 
 1. Start the existing PostgreSQL/pgvector and Ollama services.
 2. Pull the embedding model: `docker compose -f deployment/compose.yaml exec ollama ollama pull nomic-embed-text`.
-3. Apply `mcp-platform/migrations/001_knowledge_and_audit.sql` to the dedicated AI database.
+3. Apply `ai-platform/mcp/migrations/001_knowledge_and_audit.sql` to the dedicated AI database.
 4. Set `OLLAMA_URL`, `EMBEDDING_MODEL`, `EMBEDDING_DIMENSIONS=768` and PostgreSQL credentials.
 5. Call `ingest_file(conn, project_key=..., path=..., company_id=...)`.
 6. Call `search_knowledge(conn, project_key=..., query=..., company_id=...)`.
 
 Retrieval always requires a project key and returns shared or matching-company
-chunks. Production must additionally use a dedicated non-owner DB role, RLS
-policies tied to trusted session context, encrypted secrets, ingestion approval,
-file size/type limits, malware scanning, retention controls and source ACL
-synchronization. Never trust a project/company key supplied by an untrusted user.
+chunks. The migration provisions a dedicated NOLOGIN RAG table owner, forces
+project/company RLS, and grants Odoo read-only access through a separate
+non-superuser runtime login. The MCP login is also separate from the table
+owner and cannot bypass RLS. Remaining production gates include encrypted
+secret management, ingestion approval, file size/type limits, malware scanning,
+retention controls and source ACL synchronization. Never trust a project/company
+key supplied by an untrusted user.
 
 Financial balances, stock quantities and live transaction facts must come from
 ERP queries under the active user's ERP permissions, not from RAG.
@@ -70,8 +73,8 @@ code; do not store credentials, tokens or unnecessary business content.
 ## 5. Real screenshots and reproducible demo
 
 Screenshots must be captured from the running ERP UI, never mocked or generated.
-The local deployment currently has no containers running, so no runtime
-screenshots are included yet.
+No runtime screenshots are committed. Capture evidence only from the actual
+running Odoo 20 interface using synthetic fixtures.
 
 After starting the stack and installing/upgrading `ai_odoo20`:
 1. Configure a local provider in AI Setup and use the provider connection test.
