@@ -1,6 +1,6 @@
 services:
   ollama:
-    image: ollama/ollama
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
     container_name: ollama
     volumes:
       - ollama_data:/root/.ollama
