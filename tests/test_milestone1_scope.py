@@ -49,7 +49,9 @@ def test_odoo20_harness_uses_a_dedicated_least_privilege_runtime_role():
     assert "ODOO_DB_USER=ai_odoo_app" in env_example
     assert "CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS" in provision
     assert "ALTER ROLE ai_odoo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS" in provision
-    assert "REASSIGN OWNED BY odoo TO ai_odoo_app" in provision
+    assert "ALTER TABLE %I.%I OWNER TO ai_odoo_app" in provision
+    assert "Do not transfer ownership of the" in provision
+    assert "REASSIGN OWNED BY odoo" not in provision
     assert "GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app" in provision
     assert "ai_knowledge_chunks is not owned by ai_rag_owner" in provision
     assert "pg_dump -U odoo" in provision
