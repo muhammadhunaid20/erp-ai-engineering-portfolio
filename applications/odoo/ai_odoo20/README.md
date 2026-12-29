@@ -77,12 +77,18 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 
 A non-destructive Playwright smoke harness is provided for the floating assistant. It checks the launcher and dialog on each configured backend path, accessible composer/log controls, automatic focus into the composer and restoration to the launcher, Escape-to-close behavior, and layout bounds at a 375px viewport. It does not send chat messages or change ERP records.
 
-Install the optional browser test dependency on a trusted test machine:
+This is an **optional developer/CI test tool**, not an AI Odoo 20 runtime dependency. Odoo addon users do not install Playwright, Chromium, or browser shared libraries. Keep the browser outside the Odoo container.
+
+On Ubuntu/WSL, use a dedicated virtual environment and let Playwright install the OS libraries it needs:
 
 ```bash
-python3 -m pip install playwright
-python3 -m playwright install chromium
+python3 -m venv "$HOME/.venvs/odoo20-browser"
+"$HOME/.venvs/odoo20-browser/bin/python" -m pip install --upgrade pip playwright
+"$HOME/.venvs/odoo20-browser/bin/python" -m playwright install chromium
+"$HOME/.venvs/odoo20-browser/bin/python" -m playwright install-deps chromium
 ```
+
+The last command installs Chromium's Linux shared-library prerequisites through the OS package manager and may prompt for sudo. These packages belong to the developer's Ubuntu/WSL environment (or the CI runner), never to the production Odoo application container.
 
 Set credentials in the private shell environment (never commit them or paste them into chat), then run:
 
@@ -91,7 +97,7 @@ export ODOO20_BROWSER_URL="http://localhost:8069"
 export ODOO20_BROWSER_LOGIN="your-non-admin-test-user"
 read -s ODOO20_BROWSER_PASSWORD
 export ODOO20_BROWSER_PASSWORD
-python3 scripts/test_odoo20_browser.py
+$HOME/.venvs/odoo20-browser/bin/python scripts/test_odoo20_browser.py
 unset ODOO20_BROWSER_PASSWORD
 ```
 
