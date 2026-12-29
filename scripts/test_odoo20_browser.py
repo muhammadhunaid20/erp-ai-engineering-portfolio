@@ -59,7 +59,15 @@ def main():
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1365, "height": 900})
-        page.set_default_timeout(15000)
+        page.set_default_timeout(30000)
+        page_errors = []
+        console_errors = []
+        page.on("pageerror", lambda error: page_errors.append(str(error)))
+        page.on(
+            "console",
+            lambda message: console_errors.append(message.text)
+            if message.type == "error" else None,
+        )
         try:
             page.goto(base_url + "/web/login", wait_until="domcontentloaded")
             if page.locator('input[name="login"]').count():
@@ -69,7 +77,16 @@ def main():
             page.wait_for_load_state("domcontentloaded")
             for url in urls:
                 page.goto(url, wait_until="domcontentloaded")
+                page.wait_for_selector(".o_web_client", timeout=30000)
+                page.wait_for_timeout(1500)
                 launcher = page.get_by_role("button", name="Open AI assistant")
+                if launcher.count() != 1:
+                    raise AssertionError(
+                        "Floating assistant launcher missing on {}. "
+                        "URL={!r}; page errors={!r}; console errors={!r}".format(
+                            url, page.url, page_errors[-10:], console_errors[-20:]
+                        )
+                    )
                 assert_visible(launcher, "Floating assistant launcher")
                 launcher.click()
                 dialog = page.get_by_role("dialog", name="AI Assistant")
