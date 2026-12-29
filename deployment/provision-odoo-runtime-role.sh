@@ -257,6 +257,102 @@ dc up -d web
 ROLE_READY=1
 trap - EXIT
 
+echo "===== Verify Odoo is using the restricted PostgreSQL login ====="
+dc exec -T web python3 - <<'PY'
+import os
+import psycopg2
+
+connection = psycopg2.connect(
+    host=os.environ["HOST"],
+    port=5432,
+    dbname="odoo20_ai_test",
+    user=os.environ["USER"],
+    password=os.environ["PASSWORD"],
+    connect_timeout=10,
+)
+try:
+    with connection.cursor() as cursor:
+        cursor.execute("""
+            SELECT current_user, r.rolsuper, r.rolcreatedb, r.rolcreaterole, r.rolbypassrls
+            FROM pg_roles r WHERE r.rolname = current_user
+        """)
+        role = cursor.fetchone()
+        assert role and role[0] == "ai_odoo_app" and role[1:] == (False, False, False, False), role
+        cursor.execute("""
+            SELECT has_database_privilege(current_user, current_database(), 'CONNECT'),
+                   has_database_privilege(current_user, current_database(), 'TEMPORARY'),
+                   has_database_privilege(current_user, current_database(), 'CREATE'),
+                   has_table_privilege(current_user, 'ai_knowledge_chunks', 'SELECT'),
+                   has_table_privilege(current_user, 'ai_knowledge_chunks', 'INSERT'),
+                   has_table_privilege(current_user, 'ai_knowledge_chunks', 'UPDATE'),
+                   has_table_privilege(current_user, 'ai_knowledge_chunks', 'DELETE')
+        """)
+        grants = cursor.fetchone()
+        assert grants == (True, True, False, True, False, False, False), grants
+        cursor.execute("""
+            SELECT count(*)
+            FROM pg_class c
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            JOIN pg_roles r ON r.oid = c.relowner
+            WHERE n.nspname = 'public'
+              AND c.relname IN ('ai_knowledge_chunks', 'ai_tool_audit')
+              AND r.rolname = 'ai_rag_owner'
+              AND c.relrowsecurity AND c.relforcerowsecurity
+        """)
+        assert cursor.fetchone()[0] == 2, "RAG ownership/RLS verification failed"
+    print("PASS: Odoo connected as ai_odoo_app; database and RAG privileges are restricted.")
+finally:
+    connection.close()
+PY
+
+echo "===== Verify live Ollama chat and 768-dimensional embedding from Odoo ====="
+dc exec -T web python3 - <<'PY'
+import json
+import math
+import urllib.request
+
+def post(path, payload):
+    request = urllib.request.Request(
+        "http://ollama:11434" + path,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=120) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+chat = post("/api/generate", {
+    "model": "qwen2.5:1.5b",
+    "prompt": "Reply with a short greeting confirming the AI service is available.",
+    "stream": False,
+    "options": {"temperature": 0},
+})
+assert isinstance(chat.get("response"), str) and chat["response"].strip(), "Ollama chat inference returned no text"
+
+embedding = post("/api/embed", {
+    "model": "nomic-embed-text",
+    "input": ["AI Odoo 20 Milestone 1 embedding smoke test"],
+})
+vectors = embedding.get("embeddings")
+assert isinstance(vectors, list) and len(vectors) == 1, "Ollama embedding response is invalid"
+vector = vectors[0]
+assert isinstance(vector, list) and len(vector) == 768, "Expected a 768-dimensional embedding"
+assert all(math.isfinite(float(value)) for value in vector), "Embedding contains invalid numeric values"
+print("PASS: qwen2.5:1.5b inference and nomic-embed-text 768-dimensional embedding.")
+PY
+
+echo "===== Wait for the Odoo login endpoint ====="
+for attempt in $(seq 1 60); do
+  if curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+    break
+  fi
+  sleep 2
+done
+if ! curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+  echo "ERROR: Odoo web container is running but /web/login did not become ready."
+  exit 1
+fi
+
 echo "===== Runtime role provisioning completed ====="
 echo "Database backup: $BACKUP_FILE"
 echo "Runtime login: $APP_ROLE"
