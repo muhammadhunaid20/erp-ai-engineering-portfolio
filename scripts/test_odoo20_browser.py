@@ -42,10 +42,19 @@ def backend_urls(base_url):
 def assert_visible(locator, description):
     # Owl updates the DOM asynchronously after click/state changes. Wait for
     # the expected state instead of sampling visibility in the same tick.
-    if not locator.is_visible():
+    try:
         locator.wait_for(state="visible", timeout=10000)
-    if not locator.is_visible():
-        raise AssertionError(description + " is not visible")
+    except Exception as exc:
+        raise AssertionError(description + " is not visible") from exc
+
+
+def assert_hidden(locator, description):
+    # A keyboard event updates Owl state asynchronously. Waiting for the
+    # corresponding DOM transition avoids a false failure on the same tick.
+    try:
+        locator.wait_for(state="hidden", timeout=10000)
+    except Exception as exc:
+        raise AssertionError(description + " is still visible") from exc
 
 
 def main():
@@ -104,15 +113,13 @@ def main():
                 history = page.get_by_role("region", name="Recent conversations")
                 assert_visible(history, "Conversation history panel")
                 page.keyboard.press("Escape")
-                if history.is_visible():
-                    raise AssertionError("Escape did not close the conversation history panel")
+                assert_hidden(history, "Escape did not close the conversation history panel")
                 if not dialog.is_visible():
                     raise AssertionError("Closing conversation history also closed the assistant dialog")
                 if page.get_by_role("button", name="Close AI assistant").count() != 1:
                     raise AssertionError("Assistant close control is missing or ambiguous")
                 page.keyboard.press("Escape")
-                if dialog.is_visible():
-                    raise AssertionError("Escape did not close the assistant dialog")
+                assert_hidden(dialog, "Escape did not close the assistant dialog")
                 page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
 
             # Repeat the essential layout and keyboard checks at a narrow viewport.
@@ -135,8 +142,7 @@ def main():
             if bounds["x"] + bounds["width"] > viewport["width"] + 1:
                 raise AssertionError("Mobile assistant dialog overflows the viewport width")
             page.keyboard.press("Escape")
-            if dialog.is_visible():
-                raise AssertionError("Escape did not close the mobile assistant dialog")
+            assert_hidden(dialog, "Escape did not close the mobile assistant dialog")
             page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
             print("PASS: AI Odoo 20 floating assistant browser smoke checks completed.")
             print("Checked backend paths: " + ", ".join(os.getenv("ODOO20_BROWSER_PATHS", "/web").split(",")))
