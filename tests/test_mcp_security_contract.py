@@ -24,8 +24,9 @@ class MCPBoundaryTests(unittest.TestCase):
         migration = (ROOT / "ai-platform/mcp/migrations/001_knowledge_and_audit.sql").read_text()
         dataset = ROOT / "ai-platform/evaluations/datasets/erp_ai_smoke.jsonl"
         self.assertIn("CREATE TABLE IF NOT EXISTS ai_tool_audit", migration)
-        self.assertIn("CREATE ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS", migration)
+        self.assertIn("CREATE ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS", migration)
         self.assertIn("SET ROLE ai_rag_owner", migration)
+        self.assertIn("ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS", migration)
         self.assertIn("RESET ROLE", migration)
         self.assertIn("GRANT SELECT ON ai_knowledge_chunks TO ai_odoo_app", migration)
         self.assertIn("ENABLE ROW LEVEL SECURITY", migration)
