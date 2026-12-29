@@ -53,6 +53,8 @@ def test_odoo20_harness_uses_a_dedicated_least_privilege_runtime_role():
     assert "Do not transfer ownership of the" in provision
     assert "REASSIGN OWNED BY odoo" not in provision
     assert "GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app" in provision
-    assert "ai_knowledge_chunks is not owned by ai_rag_owner" in provision
+    assert "Both RAG tables must remain owned by ai_rag_owner" in provision
+    assert "has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'SELECT')" in provision
+    assert "ai_odoo_app must have read-only knowledge access" in provision
     assert "pg_dump -U odoo" in provision
     assert "docker compose down" not in provision
