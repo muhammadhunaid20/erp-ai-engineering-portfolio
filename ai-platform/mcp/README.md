@@ -46,7 +46,7 @@ company context.
 9. Set `PGUSER=ai_rag_mcp` and its dedicated password in the private MCP
    environment. From this directory, create a virtual environment and install
    requirements: `python -m venv .venv && .venv/bin/pip install -r requirements.txt`.
-9. Run `python server.py` from this directory in the configured environment.
+10. Run `python server.py` from this directory in the configured environment.
 
 The default embedding model returns 768 dimensions; keep the model,
 `EMBEDDING_DIMENSIONS`, and SQL `VECTOR(768)` schema aligned.
