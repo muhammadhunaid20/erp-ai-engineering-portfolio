@@ -86,21 +86,18 @@ def main():
             stage = "opening login page"
             page.goto(base_url + "/web/login", wait_until="domcontentloaded")
             stage = "authenticating browser user"
-            # Odoo may render a second login-named field inside the
-            # database-management/create-database form. Scope credentials
-            # strictly to the authentication form containing the password
-            # field, rather than using a page-wide login selector.
-            auth_form = page.locator("form").filter(
-                has=page.locator('input[name="password"]')
-            )
-            if auth_form.count() > 1:
+            # Odoo's standard authentication form has the stable
+            # oe_login_form class. Do not match database-management forms,
+            # which may also contain password fields.
+            auth_form = page.locator("form.oe_login_form")
+            if auth_form.count() != 1:
                 raise AssertionError(
-                    "Login page contains multiple password forms; refusing ambiguous authentication"
+                    "Expected exactly one Odoo authentication form "
+                    "(form.oe_login_form); found {}".format(auth_form.count())
                 )
-            if auth_form.count() == 1:
-                auth_form.locator('input[name="login"]').fill(login)
-                auth_form.locator('input[name="password"]').fill(password)
-                auth_form.locator('button[type="submit"]').click()
+            auth_form.locator('input[name="login"]').fill(login)
+            auth_form.locator('input[name="password"]').fill(password)
+            auth_form.locator('button[type="submit"]').click()
             page.wait_for_load_state("domcontentloaded")
             for url in urls:
                 stage = "opening backend path " + url
