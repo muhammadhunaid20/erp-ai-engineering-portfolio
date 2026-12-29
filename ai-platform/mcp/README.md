@@ -18,26 +18,32 @@ company context.
 
 1. Install the embedding model in the shared Ollama service:
    `docker exec ollama ollama pull nomic-embed-text`.
-2. Apply `ai-platform/mcp/migrations/001_knowledge_and_audit.sql` to the
+2. If MCP is enabled, create its dedicated login before applying the migration
+   (or re-apply the migration after creating it):
+   ```sql
+   CREATE ROLE ai_rag_mcp LOGIN PASSWORD '<dedicated-secret>'
+       NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+   ```
+   Inject the password securely; never commit it.
+3. Apply `ai-platform/mcp/migrations/001_knowledge_and_audit.sql` to the
    intended AI database as a PostgreSQL database administrator. The migration
    creates or hardens the `ai_rag_owner` NOLOGIN role and makes it the owner of
-   both RAG tables. The pgvector extension remains owned by the administrator.
-3. Copy `ai-platform/mcp/.env.example` to a private local environment file
+   both RAG tables. It hardens and grants the existing `ai_rag_mcp` role when
+   present. The pgvector extension remains owned by the administrator.
+4. Copy `ai-platform/mcp/.env.example` to a private local environment file
    (or inject the same variables through your process manager).
-4. Configure `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`,
+5. Configure `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`,
    `PROJECT_KEY`, `OLLAMA_URL`, and `MCP_ACTOR_ID`.
-5. Keep `RAG_INGEST_ENABLED=false` except in a controlled ingestion workflow.
-6. Create a dedicated non-owner MCP login with a strong secret; do not use a
-   PostgreSQL superuser, `BYPASSRLS` role, or table owner. The migration grants
-   the existing `ai_rag_mcp` role only the required knowledge/audit table and
-   sequence permissions. Keep that role non-superuser, non-owner, and
-   `NOBYPASSRLS`.
-7. Configure the Odoo backend to connect as a separate non-superuser login
+6. Keep `RAG_INGEST_ENABLED=false` except in a controlled ingestion workflow.
+7. The migration grants the pre-created `ai_rag_mcp` login only the required
+   knowledge/audit table and sequence permissions. Keep that role non-superuser,
+   non-owner, `NOINHERIT`, and `NOBYPASSRLS`.
+8. Configure the Odoo backend to connect as a separate non-superuser login
    (the disposable Odoo 20 harness uses `ai_odoo_app`). It receives
    `SELECT` only on `ai_knowledge_chunks`; it receives no access to
    `ai_tool_audit` and cannot ingest through this database path. Never use the
    PostgreSQL bootstrap/admin account as the Odoo web-service login.
-8. Set `PGUSER=ai_rag_mcp` and its dedicated password in the private MCP
+9. Set `PGUSER=ai_rag_mcp` and its dedicated password in the private MCP
    environment. From this directory, create a virtual environment and install
    requirements: `python -m venv .venv && .venv/bin/pip install -r requirements.txt`.
 9. Run `python server.py` from this directory in the configured environment.
