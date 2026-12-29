@@ -11,7 +11,7 @@ Optional ODOO20_BROWSER_PATHS is a comma-separated list of backend paths
 """
 import os
 import sys
-from urllib.parse import urljoin, urlparse
+from urllib.parse import urlencode, urljoin, urlparse
 
 def required(name):
     value = os.getenv(name, "").strip()
@@ -67,6 +67,10 @@ def main():
     base_url = required("ODOO20_BROWSER_URL").rstrip("/")
     login = required("ODOO20_BROWSER_LOGIN")
     password = required("ODOO20_BROWSER_PASSWORD")
+    database = os.getenv("ODOO20_BROWSER_DB", "").strip()
+    login_url = base_url + "/web/login"
+    if database:
+        login_url += "?" + urlencode({"db": database})
     urls = backend_urls(base_url)
 
     with sync_playwright() as playwright:
@@ -84,16 +88,17 @@ def main():
         )
         try:
             stage = "opening login page"
-            page.goto(base_url + "/web/login", wait_until="domcontentloaded")
+            page.goto(login_url, wait_until="domcontentloaded")
             stage = "authenticating browser user"
-            # Odoo's standard authentication form has the stable
-            # oe_login_form class. Do not match database-management forms,
-            # which may also contain password fields.
-            auth_form = page.locator("form.oe_login_form")
+            # Select the actual authentication form, not the database
+            # create/restore forms rendered on Odoo's database selector.
+            auth_form = page.locator('form[action="/web/login"]')
             if auth_form.count() != 1:
                 raise AssertionError(
                     "Expected exactly one Odoo authentication form "
-                    "(form.oe_login_form); found {}".format(auth_form.count())
+                    "(form[action='/web/login']); found {}. "
+                    "Current URL={!r}; set ODOO20_BROWSER_DB if Odoo redirected "
+                    "to database selection.".format(auth_form.count(), page.url)
                 )
             auth_form.locator('input[name="login"]').fill(login)
             auth_form.locator('input[name="password"]').fill(password)
