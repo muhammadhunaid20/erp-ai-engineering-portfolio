@@ -1,3 +1,5 @@
+/** @odoo-module **/
+
 import { Component, onPatched, proxy } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
