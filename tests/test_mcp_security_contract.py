@@ -43,6 +43,7 @@ class MCPBoundaryTests(unittest.TestCase):
         rls_test = (ROOT / "deployment/tests/verify_rag_rls.sql").read_text()
         self.assertIn("Both RAG tables must be owned by the dedicated ai_rag_owner role", rls_test)
         self.assertIn("Odoo role must be non-privileged and read-only", rls_test)
+        self.assertIn("has_database_privilege('odoo', current_database(), 'CREATE')", rls_test)
 
 
 if __name__ == "__main__":
