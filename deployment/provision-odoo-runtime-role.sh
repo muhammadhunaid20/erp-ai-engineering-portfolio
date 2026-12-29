@@ -88,8 +88,42 @@ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_role')
 \gexec
 
 ALTER ROLE ai_odoo_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD :'app_password';
-REASSIGN OWNED BY odoo TO ai_odoo_app;
 ALTER DATABASE odoo20_ai_test OWNER TO ai_odoo_app;
+
+-- Transfer Odoo application relations only. Do not transfer ownership of the
+-- pgvector extension or its member objects to the runtime application login.
+DO $
+DECLARE
+  item RECORD;
+BEGIN
+  FOR item IN
+    SELECT c.relkind, n.nspname, c.relname, c.oid
+    FROM pg_class c
+    JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relowner = 'odoo'::regrole
+      AND n.nspname = 'public'
+      AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+      AND NOT EXISTS (
+        SELECT 1
+        FROM pg_depend d
+        WHERE d.classid = 'pg_class'::regclass
+          AND d.objid = c.oid
+          AND d.deptype = 'e'
+      )
+  LOOP
+    IF item.relkind = 'S' THEN
+      EXECUTE format('ALTER SEQUENCE %I.%I OWNER TO ai_odoo_app', item.nspname, item.relname);
+    ELSIF item.relkind = 'v' THEN
+      EXECUTE format('ALTER VIEW %I.%I OWNER TO ai_odoo_app', item.nspname, item.relname);
+    ELSIF item.relkind = 'm' THEN
+      EXECUTE format('ALTER MATERIALIZED VIEW %I.%I OWNER TO ai_odoo_app', item.nspname, item.relname);
+    ELSIF item.relkind = 'f' THEN
+      EXECUTE format('ALTER FOREIGN TABLE %I.%I OWNER TO ai_odoo_app', item.nspname, item.relname);
+    ELSE
+      EXECUTE format('ALTER TABLE %I.%I OWNER TO ai_odoo_app', item.nspname, item.relname);
+    END IF;
+  END LOOP;
+END $;
 GRANT CONNECT ON DATABASE odoo20_ai_test TO ai_odoo_app;
 GRANT USAGE ON SCHEMA public TO ai_odoo_app;
 GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app;
