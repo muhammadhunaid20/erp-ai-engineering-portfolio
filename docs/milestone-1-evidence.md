@@ -4,13 +4,13 @@
 
 - Scope: AI Odoo 20 and only the shared AI services required by that adapter.
 - Current PR: [#18 — Milestone 1 completion](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), base branch `develop`.
-- Latest CI-verified implementation revision: `f0f62ab9f280345f2dd67918a218eac5176532cd`.
+- Latest CI-verified implementation revision: `c8c766ea6ab0fa2e9bfc75172602937cb4f35d57`.
 - Addon version at this revision: `20.0.1.12.0`.
 - Explicit exclusions: AI Odoo 19, AI ERPNext 15, AI ERPNext 16, and unverified Odoo Enterprise-specific behavior.
 
 ## Automated verification — passed
 
-The latest CI-verified implementation revision `f0f62ab9f280345f2dd67918a218eac5176532cd` passed [GitHub Actions run #52544042921](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52544042921). All five jobs passed: Python 3.10, 3.11, and 3.12 validation; Odoo 20 runtime validation; and deployment validation. The earlier runs [#51971040793](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971040793) and [#51971033899](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971033899) remain historical passing evidence for the earlier `a5e0603` revision.
+The latest CI-verified implementation revision `c8c766ea6ab0fa2e9bfc75172602937cb4f35d57` passed [GitHub Actions run #52570580280](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52570580280). All five jobs passed: Python 3.10, 3.11, and 3.12 validation; Odoo 20 runtime validation; and deployment validation. The Odoo runtime job passed addon lifecycle/framework tests, PostgreSQL RLS checks, and real Playwright desktop/mobile browser smoke checks against a disposable Odoo 20 instance while authenticated as a non-admin user. The earlier runs [#51971040793](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971040793) and [#51971033899](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51971033899) remain historical passing evidence for the earlier `a5e0603` revision.
 
 The Odoo 20 runtime job in the preceding successful run [#51970729029](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/51970729029) reported:
 - 22 framework tests on clean install: 0 failures, 0 errors.
@@ -46,7 +46,7 @@ The latest run also completed the disposable Odoo 20 lifecycle and PostgreSQL RL
 These items must not be represented as completed solely because code and CI checks pass:
 
 1. **Live model evaluation:** run the evaluation dataset against a real configured Ollama/OpenAI/Anthropic endpoint on this PR revision.
-2. **Browser-level UX/accessibility:** run `scripts/test_odoo20_browser.py` against the user's live Odoo 20 instance using a non-admin test user. CI tests the harness/preflight but does not execute a full live browser session.
+2. **Target browser acceptance:** CI now runs the full Playwright desktop and 375px mobile smoke checks against a disposable Odoo 20 backend using a non-admin user. The same script still needs to be run against the user's actual WSL/Odoo deployment to verify its installed assets, screens, and session configuration.
 3. **Target deployment security:** run the new `deployment/provision-odoo-runtime-role.sh` against the backed-up WSL database, then verify actual database role attributes/grants, RLS, secret provisioning, provider endpoint reachability, and backups in the target environment.
 4. **Multi-user/company acceptance:** verify record-rule and company isolation with representative non-admin users and target data.
 5. **Complete financial reconciliation:** not implemented in this milestone. Bounded ORM samples are not sufficient to calculate or claim complete Trial Balance versus Stock Balance/Inventory Valuation totals.
@@ -64,4 +64,4 @@ These items must not be represented as completed solely because code and CI chec
 
 ## Release status
 
-Automated CI is green on PR #18 implementation revision `f0f62ab9f280345f2dd67918a218eac5176532cd` (run #52544042921). Milestone 1 is **not yet locally accepted or ready to merge**: live provider evaluation, live browser verification, and target-environment security/multi-user checks remain outstanding. The local database upgrade and acceptance checks must be performed only after a verified backup. PR #18 remains a draft and has not been merged into `develop` or `main`.
+Automated CI is green on PR #18 implementation revision `c8c766ea6ab0fa2e9bfc75172602937cb4f35d57` (run #52570580280), including full disposable-instance browser smoke checks. Milestone 1 is **not yet locally accepted or ready to merge**: live provider evaluation, live browser verification, and target-environment security/multi-user checks remain outstanding. The local database upgrade and acceptance checks must be performed only after a verified backup. PR #18 remains a draft and has not been merged into `develop` or `main`.
