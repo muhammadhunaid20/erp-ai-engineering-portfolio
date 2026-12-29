@@ -69,3 +69,17 @@ def test_odoo20_harness_uses_a_dedicated_least_privilege_runtime_role():
     assert "ai_odoo_app must have read-only knowledge access" in provision
     assert "pg_dump -U odoo" in provision
     assert "docker compose down" not in provision
+
+
+
+def test_odoo20_runtime_harness_runs_non_admin_browser_acceptance():
+    runtime = (ROOT / "scripts" / "test_odoo_runtime.sh").read_text(encoding="utf-8")
+    browser = (ROOT / "scripts" / "test_odoo20_browser.py").read_text(encoding="utf-8")
+    compose = (ROOT / "deployment" / "tests" / "odoo-runtime.compose.yaml").read_text(encoding="utf-8")
+
+    assert "ai-browser-qa" in runtime
+    assert "BROWSER_PASSWORD" in runtime
+    assert "test_odoo20_browser.py" in runtime
+    assert "not user.has_group(\"base.group_system\")" in runtime
+    assert "BROWSER_PASSWORD: ${BROWSER_PASSWORD:-}" in compose
+    assert "page.set_viewport_size({\"width\": 375, \"height\": 812})" in browser
