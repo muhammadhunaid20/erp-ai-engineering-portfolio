@@ -151,7 +151,10 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'ai_odoo_app is missing or has unexpected role privileges';
   END IF;
-  IF NOT has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'SELECT')
+  IF NOT has_database_privilege('ai_odoo_app', 'odoo20_ai_test', 'CONNECT')
+     OR NOT has_database_privilege('ai_odoo_app', 'odoo20_ai_test', 'TEMPORARY')
+     OR has_database_privilege('ai_odoo_app', 'odoo20_ai_test', 'CREATE')
+     OR NOT has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'SELECT')
      OR has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'INSERT')
      OR has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'UPDATE')
      OR has_table_privilege('ai_odoo_app', 'ai_knowledge_chunks', 'DELETE')
