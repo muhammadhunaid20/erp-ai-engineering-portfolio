@@ -10,6 +10,7 @@ export class AIOdoo20Chatbot extends Component {
     static template = "ai_odoo20.Chatbot";
 
     setup() {
+        this.prompt = signal("");
         this._assistantWasOpen = false;
         this.launcherRef = signal.ref();
         this.composerRef = signal.ref();
@@ -24,7 +25,6 @@ export class AIOdoo20Chatbot extends Component {
         });
         this.state = proxy({
             isOpen: false,
-            prompt: "",
             sending: false,
             loadingHistory: true,
             historyTruncated: false,
@@ -147,7 +147,7 @@ export class AIOdoo20Chatbot extends Component {
             role: "assistant",
             content: "New conversation started. Ask me about the Odoo data you are authorized to access.",
         }];
-        this.state.prompt = "";
+        this.prompt.set("");
     }
 
     async clearConversation() {
@@ -201,7 +201,7 @@ export class AIOdoo20Chatbot extends Component {
     }
 
     async sendMessage() {
-        const prompt = this.state.prompt.trim();
+        const prompt = this.prompt().trim();
         if (!prompt || this.state.sending) {
             return;
         }
@@ -213,7 +213,7 @@ export class AIOdoo20Chatbot extends Component {
             role: "user",
             content: prompt,
         });
-        this.state.prompt = "";
+        this.prompt.set("");
         this.state.sending = true;
 
         try {
