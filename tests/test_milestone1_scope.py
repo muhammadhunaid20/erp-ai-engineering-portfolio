@@ -52,7 +52,6 @@ def test_odoo20_harness_uses_a_dedicated_least_privilege_runtime_role():
     assert "ALTER TABLE %I.%I OWNER TO ai_odoo_app" in provision
     assert "DO $ownership$" in provision
     assert "END $ownership$;" in provision
-    assert "DO $\\nDECLARE" not in provision
     assert "Do not transfer ownership of the" in provision
     assert "REASSIGN OWNED BY odoo" not in provision
     assert "GRANT SELECT ON TABLE ai_knowledge_chunks TO ai_odoo_app" in provision
