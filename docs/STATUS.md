@@ -1,12 +1,30 @@
-# Project Status (2026-12-18)
+# Project Status — 2026-12-29
 
-| Area | Status |
+## Milestone 1 — AI Odoo 20 only
+
+| Area | Current status |
 |---|---|
-| Odoo 20 + PostgreSQL 16 + pgvector 0.8.7 | Running |
-| Addon `ai_odoo20` | Installed |
-| RAG table `ai_knowledge` | Created; ingestion/retrieval pending |
-| MCP server (FastMCP) | Built; live execution pending |
-| LLM provider integration | Pending |
-| ERPNext 16 | Deployed; AI app pending |
-| Security (RBAC, audit, isolation) | Pending |
-| Tests / CI | Smoke tests + CI added |
+| AI Odoo 20 addon | Implemented; version `20.0.1.12.0`; draft PR #18 remains open |
+| Floating backend assistant | Implemented with conversation history, responsive layout, keyboard and accessibility behavior; live browser acceptance pending |
+| Provider adapters | Ollama, OpenAI and Anthropic adapters implemented; automated success/error/timeout/malformed-response tests included; live endpoint evaluation pending |
+| Shared Ollama | Existing shared service; `qwen2.5:1.5b` chat and `nomic-embed-text` embeddings used in local smoke checks |
+| PostgreSQL / pgvector | PostgreSQL 16 and pgvector-backed RAG schema; 768-dimensional embedding contract |
+| RAG authorization | Project/company RLS migration with dedicated NOLOGIN `ai_rag_owner`; Odoo read-only knowledge access; MCP separate non-owner login |
+| Odoo DB runtime login | Dedicated `ai_odoo_app` provisioning script and Compose configuration committed; conversion in target WSL database still requires operator execution |
+| MCP ERP tools | ERP-record reader remains disabled until verified delegated Odoo identity and native ACL/record-rule enforcement exist |
+| Inventory diagnostics | Bounded, read-only review diagnostics; no automatic posting or financial reconciliation claims |
+| Automated CI | Latest CI run must be checked against the current PR head before release acceptance |
+| Live acceptance | Provider evaluation, browser smoke test, and multi-user/multi-company target-environment checks remain open |
+
+## Explicit Milestone 1 exclusions
+
+- AI Odoo 19
+- AI ERPNext 15
+- AI ERPNext 16
+- Odoo Enterprise-specific certification
+- Complete Trial Balance versus Stock Balance / Inventory Valuation reconciliation
+- Payroll and salary data
+
+## Release decision
+
+Milestone 1 is **not yet accepted or ready to merge**. Automated checks do not replace live provider evaluation, browser interaction, target database role/RLS verification, or multi-user/multi-company acceptance. Keep PR #18 in draft until the mandatory evidence is recorded. Do not use this status file as proof that any unchecked target-environment gate has passed.
