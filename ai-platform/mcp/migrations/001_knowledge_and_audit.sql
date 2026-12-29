@@ -14,13 +14,13 @@ $$;
 ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
 
-DO $
+DO $mcp_role$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_mcp') THEN
         ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
     END IF;
 END
-$;
+$mcp_role$;
 
 -- If this migration is re-applied to an older installation, move existing RAG
 -- tables and their serial sequences to the dedicated owner before using SET ROLE.
