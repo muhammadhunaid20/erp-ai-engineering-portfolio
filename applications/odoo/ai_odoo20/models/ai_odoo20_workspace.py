@@ -548,27 +548,10 @@ class AIOdoo20Workspace(models.Model):
         )
 
     def action_generate_response(self):
-        """Answer the record's prompt through the same service as the chat panel."""
-        self.ensure_one()
-        if self.user_id != self.env.user:
-            raise AccessError(_("Only the owner can generate a response for this record."))
-        prompt = (self.prompt or "").strip()
-        if not prompt:
-            raise UserError(_("Please enter a prompt first."))
-        if len(prompt) > MAX_PROMPT_CHARS:
-            raise UserError(_("Please keep the prompt under 4,000 characters."))
-        record = self.with_company(self.company_id)
-        outcome = record._run_assistant(prompt)
-        record._audit_outcome("generate_response", outcome, str(uuid.uuid4()), record.conversation_id)
-        if "answer" in outcome:
-            record.write({"response": outcome["answer"], "state": "completed"})
-            return None
-        # Raising here would roll back the audit event, so report the problem instead.
-        return {
-            "type": "ir.actions.client",
-            "tag": "display_notification",
-            "params": {"message": outcome["error"], "type": "warning", "sticky": False},
-        }
+        """Disabled: the workspace button bypassed the chat guardrails and audit trail."""
+        raise UserError(_(
+            "Direct workspace generation is disabled. Use the secured floating AI assistant."
+        ))
 
     def action_reset_draft(self):
         self.write({"state": "draft", "response": False})

@@ -16,9 +16,6 @@
         <field name="arch" type="xml">
             <form>
                 <header>
-                    <button name="action_generate_response" type="object"
-                            string="Generate Response" class="oe_highlight"
-                            invisible="state == 'completed'"/>
                     <button name="action_reset_draft" type="object"
                             string="Reset to Draft" invisible="state == 'draft'"/>
                 </header>

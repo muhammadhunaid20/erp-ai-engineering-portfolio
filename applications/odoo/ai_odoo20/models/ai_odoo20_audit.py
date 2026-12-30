@@ -42,7 +42,6 @@ class AIOdoo20Audit(models.Model):
             ("history_read", "History Read"),
             ("conversation_delete", "Conversation Delete"),
             ("provider_test", "Provider Connection Test"),
-            ("generate_response", "Workspace Generate Response"),
         ],
         required=True,
         readonly=True,

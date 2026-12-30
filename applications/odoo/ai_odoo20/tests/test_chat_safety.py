@@ -25,6 +25,8 @@ class TestAIChatSafetyRouting(TransactionCase):
         self.assertTrue(_is_knowledge_question("How do I configure a warehouse?"))
         self.assertFalse(_is_knowledge_question("Show my latest customer invoices"))
         self.assertFalse(_is_knowledge_question("Compare Trial Balance and Stock Balance"))
+        self.assertFalse(_is_knowledge_question("Explain the philosophy of stock control"))
+        self.assertTrue(_is_knowledge_question("Explain our SOP for stock control"))
 
     def test_payroll_is_explicitly_out_of_community_scope(self):
         self.assertTrue(_is_payroll_question("What is the CEO's salary?"))

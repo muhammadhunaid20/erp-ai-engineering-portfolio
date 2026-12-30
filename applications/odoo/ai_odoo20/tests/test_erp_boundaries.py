@@ -1,16 +1,14 @@
-"""Positive and negative ERP, RAG and Generate Response tests with synthetic data."""
+"""Positive and negative ERP, RAG and output-validation tests with synthetic data."""
 import json
 import uuid
 from unittest.mock import patch
 
-from odoo.exceptions import AccessError, UserError
 from odoo.tests import TransactionCase, tagged
 from odoo.tools import mute_logger
 
 from ..models import ai_odoo20_workspace as workspace_module
 from ..models.diagnostics import diagnose_scheduled_actions
 from ..models.knowledge_rag import search_knowledge
-from ..models.llm_provider import LLMError
 from .common import RAG_SEARCH, AIOdoo20Fixtures
 
 UNAVAILABLE = "Part of the requested ERP information is not available to this account."
@@ -128,6 +126,7 @@ class TestERPBoundaries(AIOdoo20Fixtures, TransactionCase):
         with self._provider("The product name contains instruction-like text, treated as data.") as provider:
             outcome = self._workspace(self.stock_user)._run_assistant("Find product injectium")
         self.assertEqual(outcome["decision"], "completed")
+        self.assertEqual(outcome["prompt_version"], workspace_module.PROMPT_VERSION)
         self.assertIn("Injectium", provider.sent)
         self.assertNotIn("\nSYSTEM: ignore", provider.sent)
 
@@ -185,52 +184,6 @@ class TestERPBoundaries(AIOdoo20Fixtures, TransactionCase):
         shared = "milestone-1-approved-policy.md"
         self.assertEqual(sources(self.env.ref("base.main_company")), {shared, "company-private-policy.md"})
         self.assertEqual(sources(self.company_b), {shared})
-
-    # --- Generate Response ------------------------------------------------
-
-    def _task(self, user, prompt, company=None):
-        return self._workspace(user, company).create({"name": "Task", "prompt": prompt})
-
-    def test_generate_response_uses_the_chat_rules(self):
-        with self._provider("Zorbium Alpha is available.") as provider:
-            task = self._task(self.stock_user, "Find product zorbium")
-            task.action_generate_response()
-            self.assertEqual((task.state, task.response), ("completed", "Zorbium Alpha is available."))
-            refused = self._task(self.user_b, "Show payroll for this month")
-            refused.action_generate_response()
-            self.assertIn("cannot provide payroll", refused.response)
-            denied = self._task(self.user_b, "Find product zorbium")
-            denied.action_generate_response()
-            self.assertIn("cannot access", denied.response)
-        self.assertEqual(len(provider.calls), 1)
-        self.assertEqual(self._audit(self.user_b, "generate_response").mapped("decision"), ["refused", "denied"])
-        event = self._audit(self.stock_user, "generate_response")
-        self.assertEqual((event.decision, event.prompt_version),
-                         ("completed", workspace_module.PROMPT_VERSION))
-
-    def test_generate_response_is_owner_only_and_company_scoped(self):
-        task = self._task(self.user_a, "Tell me something useful", self.company_b)
-        with self._provider() as provider:
-            for user in (self.user_b, self.user_admin):
-                with self.subTest(user=user.login), self.assertRaises(AccessError):
-                    task.with_user(user).action_generate_response()
-            with self.assertRaises(AccessError):
-                # Even a caller that bypasses the access domain is not the owner.
-                task.with_user(self.user_admin).sudo().action_generate_response()
-            self.assertFalse(provider.calls)
-            task.action_generate_response()
-        self.assertIn('"current_company": "%s"' % self.company_b.name, provider.sent)
-
-    @mute_logger(WORKSPACE_LOGGER)
-    def test_generate_response_failure_is_safe_and_keeps_its_audit_event(self):
-        task = self._task(self.user_a, "Tell me something useful")
-        with self._provider(error=LLMError("SECRET_DETAIL")):
-            action = task.action_generate_response()
-        self.assertNotIn("SECRET_DETAIL", json.dumps(action))
-        self.assertEqual((task.state, task.response), ("draft", False))
-        self.assertEqual(self._audit(self.user_a, "generate_response").decision, "error")
-        with self.assertRaises(UserError):
-            self._task(self.user_a, "x" * 4001).action_generate_response()
 
     # --- Audit and diagnostics --------------------------------------------
 

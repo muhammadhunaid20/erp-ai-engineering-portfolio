@@ -133,10 +133,35 @@ class TestAIWorkspaceAccess(TransactionCase):
             lambda: as_admin.read(["prompt"]),
             lambda: as_admin.write({"name": "changed"}),
             lambda: as_admin.unlink(),
-            lambda: as_admin.action_generate_response(),
         ):
             with self.assertRaises(AccessError):
                 operation()
+
+    def test_provider_api_key_is_write_only_in_settings_defaults(self):
+        self.env["ai.odoo20.credential"]._set_secret("provider_api_key", "DO_NOT_RETURN_THIS_SECRET")
+        defaults = self.env["res.config.settings"].with_user(self.user_admin).default_get([
+            "ai_odoo20_api_key",
+            "ai_odoo20_api_key_configured",
+        ])
+        self.assertNotIn("ai_odoo20_api_key", defaults)
+        self.assertTrue(defaults.get("ai_odoo20_api_key_configured"))
+
+    def test_provider_api_key_is_saved_only_from_nonempty_write_only_input(self):
+        stored_key = self.env["ai.odoo20.workspace"]._get_provider_api_key
+        self.env["ai.odoo20.credential"]._set_secret("provider_api_key", "EXISTING_SECRET")
+        settings_model = self.env["res.config.settings"].with_user(self.user_admin)
+        settings_model.create({"ai_odoo20_api_key": False}).set_values()
+        self.assertEqual(stored_key(), "EXISTING_SECRET")
+        settings_model.create({"ai_odoo20_api_key": "NEW_SECRET_VALUE"}).set_values()
+        self.assertEqual(stored_key(), "NEW_SECRET_VALUE")
+
+    def test_legacy_workspace_generation_path_is_disabled(self):
+        record = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
+            "name": "Legacy generation path",
+            "prompt": "Show my invoices",
+        })
+        with self.assertRaises(UserError):
+            record.action_generate_response()
 
     def test_provider_setup_action_rejects_non_administrators(self):
         # Create as the test administrator, then invoke the action as a normal user
