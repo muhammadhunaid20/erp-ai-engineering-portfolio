@@ -3,9 +3,9 @@
 Pattern checks cannot prove that a sentence is true. They reject figures, record
 references, and sources that do not occur in the evidence supplied to the model.
 An answer that cites a document must also share most of its meaningful words with
-that document. A real figure attached to the wrong label, or a sentence that
-reverses a document's meaning, can still pass, so users must verify important
-results.
+that document, and may not add a negation the document does not contain. A real
+figure attached to the wrong label, or a sentence that changes a document's
+meaning in other ways, can still pass, so users must verify important results.
 """
 import re
 from decimal import Decimal, InvalidOperation
@@ -59,6 +59,7 @@ _LABELLED_RE = re.compile(
 )
 
 
+_NEGATION_RE = re.compile(r"\b(?:no|not|never|none|without|cannot|\w+n['’]t)\b", re.I)
 _WORD_RE = re.compile(r"[^\W\d_]{4,}")
 _COMMON_WORDS = frozenset(
     "about above according accordance after also answer approved available based been before being below "
@@ -225,6 +226,12 @@ def validate_ai_response(answer, knowledge_context=None, erp_context=None, promp
             raise AIResponseValidationError(
                 "AI response is not supported by the text of its source.",
                 "ungrounded_answer" if citations else "missing_citation",
+            )
+        if _NEGATION_RE.search(prose) and not any(
+            _NEGATION_RE.search(str(chunk.get("content") or "")) for chunk in support
+        ):
+            raise AIResponseValidationError(
+                "AI response states a negative that its source does not contain.", "ungrounded_answer",
             )
         if not citations:
             answer += "\n\n[source: %s; chunk_index: %s]" % (support[0]["source"], support[0]["chunk_index"])

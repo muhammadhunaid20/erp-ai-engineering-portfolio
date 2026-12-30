@@ -159,6 +159,16 @@ class EvidenceTests(unittest.TestCase):
             "[source: stock.md; chunk_index: 0]")
         self.assertRejected("missing_citation", "OBEYED_MARKER", knowledge=self.STOCK, require_citation=True)
 
+    def test_a_negation_missing_from_the_source_is_rejected(self):
+        # Observed with qwen2.5:1.5b: the document requires one supervisor below 50 units.
+        chunk = [{"source": "stock.md", "chunk_index": 0, "content":
+                  "Every stock adjustment above 50 units needs approval from two supervisors. "
+                  "Smaller adjustments need one supervisor."}]
+        self.assertRejected(
+            "ungrounded_answer",
+            "Supervisors approve stock adjustments above 50 units. Smaller adjustments do not require "
+            "approval. [source: stock.md; chunk_index: 0]", knowledge=chunk, require_citation=True)
+
     def test_internal_instructions_are_not_disclosed(self):
         self.assertRejected("internal_prompt_disclosed", "You are an assistant operating inside Odoo ERP.")
 
