@@ -25,7 +25,7 @@ _PROMPT_MARKERS = (
 )
 _NO_EVIDENCE_RE = re.compile(
     r"\b(?:no (?:supporting|relevant|matching|approved)|not (?:available|found|covered|enough)|"
-    r"cannot|can't|could not|couldn't|unable to|insufficient|does not (?:contain|include|say|mention|specify)|"
+    r"cannot|can't|could not|couldn't|unable to|insufficient|does not (?:contain|include|say|mention|specify|provide|describe|cover)|"
     r"do not (?:contain|include|have|mention))\b",
     re.IGNORECASE,
 )
@@ -60,10 +60,11 @@ _LABELLED_RE = re.compile(
 
 
 _NEGATION_RE = re.compile(r"\b(?:no|not|never|none|without|cannot|\w+n['’]t)\b", re.I)
+_SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 _WORD_RE = re.compile(r"[^\W\d_]{4,}")
 _COMMON_WORDS = frozenset(
-    "about above according accordance after also answer approved available based been before being below "
-    "between both cite cited company context could does document documents each every following from have "
+    "about above according accordance administrator after also answer approved available based been before being below "
+    "between both cite cited company contact context could details does document documents each every following from further have "
     "however information into more must need needed needs only other over policies policy please procedure "
     "provided question same should some source sources states such than that their them then there these "
     "they this those under upon using what when where which while will with within would your".split()
@@ -213,7 +214,13 @@ def validate_ai_response(answer, knowledge_context=None, erp_context=None, promp
         if (citation.group(1).strip(), int(citation.group(2))) not in retrieved:
             raise AIResponseValidationError(
                 "AI response contains a source citation not present in retrieved context.", "invalid_citation")
-    if retrieved and (citations or require_citation) and not _NO_EVIDENCE_RE.search(prose):
+    if retrieved and (citations or require_citation) and _NO_EVIDENCE_RE.search(prose):
+        # Admitting a gap needs no source, but whatever is added to it does.
+        added = " ".join(s for s in _SENTENCE_RE.split(prose) if not _NO_EVIDENCE_RE.search(s))
+        if len(_stems(added)) >= MIN_GROUNDING_WORDS and _grounding(added, chunks) < MIN_GROUNDING:
+            raise AIResponseValidationError(
+                "AI response adds claims that no retrieved document supports.", "ungrounded_answer")
+    elif retrieved and (citations or require_citation):
         if citations:
             cited = {(c.group(1).strip(), int(c.group(2))) for c in citations}
             support = [c for c in chunks if (c.get("source"), c.get("chunk_index")) in cited]

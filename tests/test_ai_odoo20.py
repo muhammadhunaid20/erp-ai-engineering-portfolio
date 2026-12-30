@@ -326,7 +326,7 @@ class AddonContractTests(unittest.TestCase):
     def test_frontend_uses_owl_state_and_chat_template_asset(self):
         javascript = (ADDON / "static/src/components/chatbot/chatbot.js").read_text()
         self.assertTrue(javascript.startswith("/** @odoo-module **/"))
-        self.assertIn('import { Component, onPatched, proxy, signal } from "@odoo/owl";', javascript)
+        self.assertIn('import { Component, onMounted, onPatched, onWillUnmount, proxy, signal } from "@odoo/owl";', javascript)
         self.assertIn("onPatched(() => {", javascript)
         self.assertIn("this.launcherRef = signal.ref()", javascript)
         self.assertIn("this.composerRef = signal.ref()", javascript)

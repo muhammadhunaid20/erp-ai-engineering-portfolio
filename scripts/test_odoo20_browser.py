@@ -125,6 +125,28 @@ def check_chat_states(page):
     return companies
 
 
+def check_focus_is_kept(page):
+    """A view that finishes loading late must not take the keyboard from a user who just opened
+    the assistant, but a user can still leave the assistant by clicking elsewhere."""
+    composer = page.get_by_role("textbox", name="Message the AI assistant")
+    page.evaluate("""() => {
+        const field = document.createElement("input");
+        field.id = "ai_focus_probe";
+        field.style.cssText = "position:fixed;top:0;left:0;z-index:99999";
+        document.body.append(field);
+        field.focus();
+    }""")
+    page.wait_for_timeout(200)
+    if not composer.evaluate("(element) => document.activeElement === element"):
+        raise AssertionError("Another view took the keyboard focus from the assistant")
+    page.locator("#ai_focus_probe").click()
+    page.wait_for_timeout(200)
+    if page.evaluate("document.activeElement.id") != "ai_focus_probe":
+        raise AssertionError("The assistant does not let the user move the focus elsewhere")
+    page.evaluate("document.getElementById('ai_focus_probe').remove()")
+    composer.click()
+
+
 def main():
     try:
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
@@ -211,8 +233,10 @@ def main():
                 assert_hidden(dialog, "Escape did not close the assistant dialog")
                 page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
 
-            stage = "checking chat states"
+            stage = "checking that the assistant keeps the keyboard focus"
             page.get_by_role("button", name="Open AI assistant").click()
+            check_focus_is_kept(page)
+            stage = "checking chat states"
             check_chat_states(page)
             switch_company = os.getenv("ODOO20_BROWSER_SWITCH_COMPANY", "").strip()
             if switch_company:

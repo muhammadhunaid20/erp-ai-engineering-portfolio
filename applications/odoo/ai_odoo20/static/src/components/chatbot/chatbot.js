@@ -1,11 +1,14 @@
 /** @odoo-module **/
 
-import { Component, onPatched, proxy, signal } from "@odoo/owl";
+import { Component, onMounted, onPatched, onWillUnmount, proxy, signal } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
 import { user } from "@web/core/user";
 
 let nextMessageId = 1;
+
+// How long after opening a page that is still loading may not take the keyboard focus.
+const FOCUS_GUARD_MS = 5000;
 
 /** Call an assistant route for the companies selected in Odoo's company switcher. */
 function assistantRpc(route, params) {
@@ -23,12 +26,22 @@ export class AIOdoo20Chatbot extends Component {
         onPatched(() => {
             const isOpen = this.state.isOpen;
             if (isOpen && !this._assistantWasOpen) {
+                this._focusGuardUntil = Date.now() + FOCUS_GUARD_MS;
                 this.composerRef()?.focus();
             } else if (!isOpen && this._assistantWasOpen) {
                 this.launcherRef()?.focus();
             }
             this._assistantWasOpen = isOpen;
         });
+        this._focusGuardUntil = 0;
+        // A click outside the panel means the user wants the focus elsewhere.
+        const releaseFocus = (event) => {
+            if (!event.target.closest?.(".o_ai_odoo20_chatbot_panel")) {
+                this._focusGuardUntil = 0;
+            }
+        };
+        onMounted(() => window.addEventListener("pointerdown", releaseFocus, true));
+        onWillUnmount(() => window.removeEventListener("pointerdown", releaseFocus, true));
         this.state = proxy({
             isOpen: false,
             sending: false,
@@ -192,7 +205,27 @@ export class AIOdoo20Chatbot extends Component {
         await this.loadConversations();
     }
 
+    /**
+     * Odoo views focus their own field when they finish loading. Right after the assistant is
+     * opened that would send the user's question into another form or a Discuss channel.
+     */
+    onFocusout(event) {
+        const field = event.target;
+        const panel = event.currentTarget;
+        if (Date.now() >= this._focusGuardUntil || !event.relatedTarget || panel.contains(event.relatedTarget)) {
+            return;
+        }
+        setTimeout(() => {
+            if (this.state.isOpen && field.isConnected) {
+                field.focus();
+            }
+        });
+    }
+
     onKeydown(event) {
+        if (event.key === "Tab" || event.ctrlKey || event.altKey || event.metaKey) {
+            this._focusGuardUntil = 0;
+        }
         if (event.key === "Escape" && this.state.showHistory) {
             event.preventDefault();
             this.state.showHistory = false;

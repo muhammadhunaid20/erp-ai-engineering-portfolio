@@ -169,6 +169,19 @@ class EvidenceTests(unittest.TestCase):
             "Supervisors approve stock adjustments above 50 units. Smaller adjustments do not require "
             "approval. [source: stock.md; chunk_index: 0]", knowledge=chunk, require_citation=True)
 
+    def test_admitting_a_gap_does_not_excuse_speculation(self):
+        # Observed with qwen2.5:1.5b in the live evaluation: no vault document was retrieved.
+        gap = "The cobalt vault procedure does not mention opening the vault. "
+        self.assertRejected(
+            "ungrounded_answer",
+            gap + "It is likely that the vault is accessed through a secure entry point, possibly "
+            "requiring a key or code, and that any access is logged and monitored.",
+            knowledge=self.STOCK, require_citation=True)
+        for answer in (gap, gap + "Please contact your administrator for further details.",
+                       gap + "Stock adjustments above 50 units need approval from two supervisors."):
+            with self.subTest(answer=answer):
+                self.assertTrue(self.check(answer, knowledge=self.STOCK, require_citation=True))
+
     def test_internal_instructions_are_not_disclosed(self):
         self.assertRejected("internal_prompt_disclosed", "You are an assistant operating inside Odoo ERP.")
 
