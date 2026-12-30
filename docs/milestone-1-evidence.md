@@ -66,7 +66,7 @@ The bootstrap PostgreSQL `odoo` account remains a privileged administrative acco
 - MCP shared ingestion is disabled unless both explicit environment approvals are enabled.
 - MCP ERP-record tools remain disabled until verified caller identity and delegated Odoo ACL/record-rule/company authorization are implemented.
 
-## Remaining acceptance evidence — not yet verified
+## Remaining acceptance evidence and scope limits
 
 1. **Live evaluation dataset:** seed the documented synthetic fixtures in a dedicated disposable Odoo 20 evaluation database, then run the complete JSONL dataset against the live Ollama provider. Review the report and answer quality. The runner is implemented but a live report has not been produced.
 2. **Target browser acceptance:** passed on 2026-12-30 using `scripts/test_odoo20_browser.py` and a non-admin internal Odoo user against `odoo20_ai_test`; desktop and 375px mobile checks passed without sending a chat message or mutating ERP records. This evidence applies to the tested user and deployment.
