@@ -28,7 +28,13 @@ _KNOWLEDGE_TERMS = (
 
 def _is_knowledge_question(prompt):
     normalized = " ".join((prompt or "").lower().split())
-    return any(term in normalized for term in _KNOWLEDGE_TERMS)
+    for term in _KNOWLEDGE_TERMS:
+        if " " in term:
+            if term in normalized:
+                return True
+        elif re.search(r"\\b{}\\b".format(re.escape(term)), normalized):
+            return True
+    return False
 
 
 def _is_trial_balance_stock_comparison(prompt):
