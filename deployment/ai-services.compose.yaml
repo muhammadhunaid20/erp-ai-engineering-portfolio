@@ -1,6 +1,7 @@
 services:
   ollama:
-    image: ollama/ollama
+    # The default tag is mutable. Set OLLAMA_IMAGE to ollama/ollama@sha256:... for a pinned release.
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
     container_name: ollama
     volumes:
       - ollama_data:/root/.ollama

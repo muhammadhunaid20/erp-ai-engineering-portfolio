@@ -8,7 +8,20 @@ cd "$ROOT"
 docker network inspect ai_shared >/dev/null 2>&1 || docker network create ai_shared >/dev/null
 docker volume inspect ollama_data >/dev/null 2>&1 || docker volume create ollama_data >/dev/null
 
-if docker inspect ollama >/dev/null 2>&1; then
+# Reuse whichever running container already answers as "ollama" on the shared network,
+# whatever its name, instead of starting a second service.
+CONTAINER=""
+for id in $(docker network inspect ai_shared --format '{{range $id, $c := .Containers}}{{$id}} {{end}}'); do
+    if docker inspect "$id" --format '{{json (index .NetworkSettings.Networks "ai_shared").Aliases}}' | grep -q '"ollama"'; then
+        CONTAINER="$(docker inspect "$id" --format '{{slice .Name 1}}')"
+        break
+    fi
+done
+
+if [ -n "$CONTAINER" ]; then
+    echo "Reusing the running Ollama container: $CONTAINER"
+elif docker inspect ollama >/dev/null 2>&1; then
+    CONTAINER=ollama
     MOUNT="$(docker inspect ollama --format '{{range .Mounts}}{{if eq .Destination "/root/.ollama"}}{{.Name}}{{end}}{{end}}')"
     if [ "$MOUNT" != "ollama_data" ]; then
         echo "ERROR: A container named ollama exists but does not use the expected ollama_data volume."
@@ -22,13 +35,14 @@ if docker inspect ollama >/dev/null 2>&1; then
     esac
     docker start ollama >/dev/null 2>&1 || true
 else
+    CONTAINER=ollama
     docker compose -f deployment/ai-services.compose.yaml up -d
 fi
 
 echo "Waiting for Ollama server..."
 READY=0
 for attempt in $(seq 1 60); do
-    if docker exec ollama ollama list >/dev/null 2>&1; then
+    if docker exec "$CONTAINER" ollama list >/dev/null 2>&1; then
         READY=1
         break
     fi
@@ -37,14 +51,20 @@ done
 
 if [ "$READY" -ne 1 ]; then
     echo "ERROR: Ollama did not become ready."
-    docker logs --tail=80 ollama
+    docker logs --tail=80 "$CONTAINER"
     exit 1
 fi
 
-docker exec ollama ollama pull qwen2.5:1.5b
-docker exec ollama ollama pull nomic-embed-text
+# Model tags are mutable, so an installed model is kept unless a refresh is requested.
+for model in qwen2.5:1.5b nomic-embed-text; do
+    if [ "${AI_REFRESH_MODELS:-0}" != "1" ] && docker exec "$CONTAINER" ollama show "$model" >/dev/null 2>&1; then
+        echo "Model already installed: $model"
+    else
+        docker exec "$CONTAINER" ollama pull "$model"
+    fi
+done
 
 echo
 echo "===== SHARED AI SERVICES ====="
-docker exec ollama ollama list
+docker exec "$CONTAINER" ollama list
 docker network inspect ai_shared --format 'Network={{.Name}} Containers={{range $id,$c := .Containers}}{{$c.Name}} {{end}}'

@@ -2,12 +2,14 @@
 # Provision a non-superuser Odoo runtime role without replacing the database.
 # Run from the repository root after copying deployment/.env.example to deployment/.env.
 set -Eeuo pipefail
+# Backups and environment files contain private data.
+umask 077
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 COMPOSE_FILE="deployment/compose.yaml"
-ENV_FILE="deployment/.env"
+ENV_FILE="${DEPLOYMENT_ENV_FILE:-deployment/.env}"
 DB_NAME="odoo20_ai_test"
 APP_ROLE="ai_odoo_app"
 BACKUP_FILE="$HOME/odoo20-before-runtime-role-$(date +%Y%m%d-%H%M%S).dump"
@@ -32,6 +34,9 @@ if [[ -z "$ADMIN_PASSWORD" || "$ADMIN_PASSWORD" == replace_with_* ]]; then
   exit 1
 fi
 
+ODOO_PORT_VALUE="$(read_env_value ODOO_PORT)"
+LOGIN_URL="http://127.0.0.1:${ODOO_PORT:-${ODOO_PORT_VALUE:-8069}}/web/login"
+
 APP_PASSWORD="$(openssl rand -hex 32)"
 chmod 600 "$ENV_FILE"
 ENV_BACKUP_FILE="$ENV_FILE.backup.$(date +%Y%m%d-%H%M%S)"
@@ -55,8 +60,9 @@ trap cleanup EXIT
 
 # Update/add only the runtime variables while preserving the admin credential.
 tmp_file="$(mktemp)"
-awk -v user="$APP_ROLE" -v pass="$APP_PASSWORD" '
-  BEGIN { user_done=0; pass_done=0 }
+# The password travels in the environment or on stdin, never as a process argument.
+APP_ROLE="$APP_ROLE" APP_PASSWORD="$APP_PASSWORD" awk '
+  BEGIN { user=ENVIRON["APP_ROLE"]; pass=ENVIRON["APP_PASSWORD"]; user_done=0; pass_done=0 }
   /^ODOO_DB_USER=/ { if (!user_done) print "ODOO_DB_USER=" user; user_done=1; next }
   /^ODOO_DB_PASSWORD=/ { if (!pass_done) print "ODOO_DB_PASSWORD=" pass; pass_done=1; next }
   { print }
@@ -145,9 +151,7 @@ echo "===== Stop Odoo before transferring application table ownership ====="
 dc stop web
 
 echo "===== Provision restricted runtime role and grants ====="
-dc exec -e APP_PASSWORD="$APP_PASSWORD" -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" \
-  -v app_role="$APP_ROLE" <<'SQL'
-\getenv app_password APP_PASSWORD
+{ printf "\\set app_password '%s'\n" "$APP_PASSWORD"; cat <<'SQL'
 SELECT format(
   'CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS PASSWORD %L',
   :'app_role', :'app_password'
@@ -235,9 +239,13 @@ BEGIN
   END IF;
 END $$;
 SQL
+} | dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -v app_role="$APP_ROLE"
+
 echo "===== Verify the restricted login can authenticate ====="
-dc exec -e PGPASSWORD="$APP_PASSWORD" -T db psql -X -v ON_ERROR_STOP=1 \
-  -h 127.0.0.1 -U "$APP_ROLE" -d "$DB_NAME" -c "SELECT current_user, current_database();"
+printf '%s\n' "$APP_PASSWORD" | dc exec -T db sh -c '
+  IFS= read -r PGPASSWORD; export PGPASSWORD
+  exec psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$1" -d "$2" -c "SELECT current_user, current_database();"
+' sh "$APP_ROLE" "$DB_NAME"
 
 echo "===== Verify runtime role flags and RAG ownership ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
@@ -343,12 +351,12 @@ PY
 
 echo "===== Wait for the Odoo login endpoint ====="
 for attempt in $(seq 1 60); do
-  if curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+  if curl -fsS "$LOGIN_URL" >/dev/null; then
     break
   fi
   sleep 2
 done
-if ! curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+if ! curl -fsS "$LOGIN_URL" >/dev/null; then
   echo "ERROR: Odoo web container is running but /web/login did not become ready."
   exit 1
 fi
