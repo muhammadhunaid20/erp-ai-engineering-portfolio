@@ -96,6 +96,16 @@ if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
         'Milestone 1 approved shared policy.', \
         ('[1,' || repeat('0,', 766) || '0]')::vector, \
         '{}'::jsonb, repeat('e', 64), 0);"
+  printf 'Seeding same-embedding chunks in other scopes for the Odoo RAG isolation test...\n'
+  compose exec -T db psql -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -c \
+    "INSERT INTO ai_knowledge_chunks \
+       (project_key, company_id, shared_approved, source, content, embedding, metadata, content_sha256, chunk_index) \
+     SELECT project_key, company_id, shared, source, 'Synthetic scoped policy.', \
+            ('[1,' || repeat('0,', 766) || '0]')::vector, '{}'::jsonb, repeat('f', 64), 0 \
+       FROM (VALUES ('project_a', 1, FALSE, 'company-private-policy.md'), \
+                    ('project_a', 987654, FALSE, 'foreign-company-policy.md'), \
+                    ('project_b', NULL, TRUE, 'foreign-project-policy.md')) \
+            AS scope(project_key, company_id, shared, source);"
 fi
 if [[ "$ODOO_ADDON" == "ai_odoo20" && -n "$MILESTONE1_BASE_SHA" ]]; then
   printf 'Preparing the previous supported AI Odoo 20 addon revision for upgrade testing...\n'
