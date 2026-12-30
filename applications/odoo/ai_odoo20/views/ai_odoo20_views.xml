@@ -59,8 +59,9 @@
                         <setting string="Service endpoint" help="Enter the provider API base URL reachable from the Odoo server. Ollama commonly uses http://ollama:11434 on a shared Docker network.">
                             <field name="ai_odoo20_endpoint" placeholder="Select a provider first"/>
                         </setting>
-                        <setting string="API key" help="Required for OpenAI and Anthropic. Stored in Odoo configuration and restricted to system administrators.">
-                            <field name="ai_odoo20_api_key" password="True" placeholder="Enter provider API key"/>
+                        <setting string="API key" help="Required for OpenAI and Anthropic. The saved key is write-only and is never returned to the browser. Leave blank to keep the existing key.">
+                            <field name="ai_odoo20_api_key" password="True" placeholder="Enter a new provider API key"/>
+                            <field name="ai_odoo20_api_key_configured" readonly="1"/>
                         </setting>
                         <setting string="Request timeout" help="Maximum time to wait for a provider response (1–300 seconds).">
                             <field name="ai_odoo20_timeout"/>
