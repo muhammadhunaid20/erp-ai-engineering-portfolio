@@ -60,6 +60,7 @@ class TestERPBoundaries(AIOdoo20Fixtures, TransactionCase):
         context = self._context(self.stock_user)
         found = [row for r in context["records"] if r["model"] == "product.product" for row in r["data"]]
         self.assertEqual([row["name"] for row in found], ["Zorbium Alpha"])
+        self.assertNotIn("id", found[0])
         self.assertEqual(context["access"], {"requested": 1, "permitted": 1})
 
     def test_reads_follow_the_selected_companies(self):

@@ -2,8 +2,10 @@
 
 Pattern checks cannot prove that a sentence is true. They reject figures, record
 references, and sources that do not occur in the evidence supplied to the model.
-A real figure attached to the wrong label can still pass, so users must verify
-important results.
+An answer that cites a document must also share most of its meaningful words with
+that document. A real figure attached to the wrong label, or a sentence that
+reverses a document's meaning, can still pass, so users must verify important
+results.
 """
 import re
 from decimal import Decimal, InvalidOperation
@@ -57,12 +59,40 @@ _LABELLED_RE = re.compile(
 )
 
 
+_WORD_RE = re.compile(r"[^\W\d_]{4,}")
+_COMMON_WORDS = frozenset(
+    "about above according accordance after also answer approved available based been before being below "
+    "between both cite cited company context could does document documents each every following from have "
+    "however information into more must need needed needs only other over policies policy please procedure "
+    "provided question same should some source sources states such than that their them then there these "
+    "they this those under upon using what when where which while will with within would your".split()
+)
+# Share of an answer's meaningful words that must occur in the document it cites.
+MIN_GROUNDING = 0.6
+MIN_GROUNDING_WORDS = 3
+
+
 class AIResponseValidationError(ValueError):
     """The response is malformed, unbounded, or not supported by the supplied evidence."""
 
     def __init__(self, message, reason_code="invalid_model_output"):
         super().__init__(message)
         self.reason_code = reason_code
+
+
+def _stems(text):
+    """Meaningful words, shortened so that approve/approval/approved match."""
+    return {word[:5] for word in _WORD_RE.findall((text or "").lower()) if word not in _COMMON_WORDS}
+
+
+def _grounding(prose, chunks, minimum_words=0):
+    words = _stems(prose)
+    if len(words) < minimum_words:
+        return 0.0
+    if not words:
+        return 1.0
+    evidence = _stems(" ".join(str(chunk.get("content") or "") for chunk in chunks))
+    return len(words & evidence) / len(words)
 
 
 def _parse_number(text):
@@ -182,9 +212,22 @@ def validate_ai_response(answer, knowledge_context=None, erp_context=None, promp
         if (citation.group(1).strip(), int(citation.group(2))) not in retrieved:
             raise AIResponseValidationError(
                 "AI response contains a source citation not present in retrieved context.", "invalid_citation")
-    if require_citation and retrieved and not citations and not _NO_EVIDENCE_RE.search(prose):
-        raise AIResponseValidationError(
-            "AI response uses retrieved knowledge without citing it.", "missing_citation")
+    if retrieved and (citations or require_citation) and not _NO_EVIDENCE_RE.search(prose):
+        if citations:
+            cited = {(c.group(1).strip(), int(c.group(2))) for c in citations}
+            support = [c for c in chunks if (c.get("source"), c.get("chunk_index")) in cited]
+        else:
+            # Small models often forget the citation. Attribute the answer to the one
+            # retrieved chunk that demonstrably supports it, or reject it.
+            support = [max(chunks, key=lambda chunk: _grounding(prose, [chunk]))]
+        # Without a citation, a very short answer is too little text to attribute.
+        if _grounding(prose, support, 0 if citations else MIN_GROUNDING_WORDS) < MIN_GROUNDING:
+            raise AIResponseValidationError(
+                "AI response is not supported by the text of its source.",
+                "ungrounded_answer" if citations else "missing_citation",
+            )
+        if not citations:
+            answer += "\n\n[source: %s; chunk_index: %s]" % (support[0]["source"], support[0]["chunk_index"])
 
     numbers, texts = set(), []
     _collect_evidence([{"source": c.get("source"), "content": c.get("content")} for c in chunks], numbers, texts)
