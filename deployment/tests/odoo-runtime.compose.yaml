@@ -29,6 +29,9 @@ services:
       BROWSER_PASSWORD: ${BROWSER_PASSWORD:-}
     volumes:
       - ${ODOO_ADDON_PATH:-../../applications/odoo/ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
+      # Every step runs in a new container; without a shared filestore, asset bundles
+      # recorded in the database by one step are empty files in the next.
+      - odoo_data:/var/lib/odoo
     command:
       - odoo
       - --database=ai_odoo_runtime
@@ -71,6 +74,9 @@ services:
       - "127.0.0.1:8069:8069"
     volumes:
       - ${ODOO_ADDON_PATH:-../../applications/odoo/ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
+      # Every step runs in a new container; without a shared filestore, asset bundles
+      # recorded in the database by one step are empty files in the next.
+      - odoo_data:/var/lib/odoo
     command:
       - odoo
       - --database=ai_odoo_runtime
@@ -85,4 +91,5 @@ services:
       - --log-level=warn
 
 volumes:
+  odoo_data:
   ollama_data:
