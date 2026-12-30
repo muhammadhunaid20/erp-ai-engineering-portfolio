@@ -105,7 +105,12 @@ class AIOdoo20Settings(models.TransientModel):
             "openai": (DEFAULT_OPENAI_MODEL, "https://api.openai.com/v1"),
             "anthropic": (DEFAULT_ANTHROPIC_MODEL, "https://api.anthropic.com"),
         }
-        model, endpoint = defaults.get(self.ai_odoo20_provider, defaults["unconfigured"])
+        icp = self.env["ir.config_parameter"].sudo()
+        if self.ai_odoo20_provider == (icp.get_str("ai_odoo20.llm_provider") or "unconfigured"):
+            # Odoo also runs onchanges when the form opens: keep the saved values then.
+            model, endpoint = icp.get_str("ai_odoo20.model"), icp.get_str("ai_odoo20.base_url")
+        else:
+            model, endpoint = defaults.get(self.ai_odoo20_provider, defaults["unconfigured"])
         self.ai_odoo20_model = model
         self.ai_odoo20_endpoint = endpoint
 

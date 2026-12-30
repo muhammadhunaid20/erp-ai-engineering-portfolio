@@ -7,8 +7,17 @@ Install with:
 
 Set ODOO20_BROWSER_URL, ODOO20_BROWSER_LOGIN and ODOO20_BROWSER_PASSWORD.
 Optional ODOO20_BROWSER_PATHS is a comma-separated list of backend paths
-(default: /web). The script never sends a chat message or changes ERP records.
+(default: /web). Every internal user may also open this list and form view:
+  /odoo/action-ai_odoo20.action_ai_odoo20_workspace
+  /odoo/action-ai_odoo20.action_ai_odoo20_workspace/new
+Add a report path the test user may open to cover reports.
+Optional ODOO20_BROWSER_SWITCH_COMPANY is the ID of another company allowed for the
+user; the script then checks that the assistant follows the company switcher.
+
+Chat states are checked against responses intercepted in the browser, so the script
+never sends a chat message to Odoo or a provider and never changes ERP records.
 """
+import json
 import os
 import sys
 from urllib.parse import urlencode, urljoin, urlparse
@@ -55,6 +64,65 @@ def assert_hidden(locator, description):
         locator.wait_for(state="hidden", timeout=10000)
     except Exception as exc:
         raise AssertionError(description + " is still visible") from exc
+
+
+def rpc_result(route, result):
+    route.fulfill(json={"jsonrpc": "2.0", "id": 0, "result": result})
+
+
+def check_chat_states(page):
+    """Loading, answer, empty, error, history failure and hostile content, without a server call."""
+    pending = []
+    page.route("**/ai_odoo20/chat", pending.append)
+    composer = page.get_by_role("textbox", name="Message the AI assistant")
+    log = page.get_by_role("log")
+
+    def send(text):
+        composer.fill(text)
+        composer.press("Enter")
+        assert_visible(log.get_by_text("Thinking"), "Loading indicator")
+        for _ in range(100):
+            if pending:
+                return pending.pop()
+            page.wait_for_timeout(50)
+        raise AssertionError("The assistant did not send the message")
+
+    send_button = page.get_by_role("button", name="Send message")
+    if not send_button.is_disabled():
+        raise AssertionError("An empty message can be sent")
+
+    request = send("Synthetic question")
+    companies = json.loads(request.request.post_data)["params"].get("allowed_company_ids")
+    if not companies or not all(isinstance(company, int) for company in companies):
+        raise AssertionError("The assistant did not send the active companies")
+    composer.fill("second message")
+    if not send_button.is_disabled():
+        raise AssertionError("A second message can be sent while one is pending")
+    rpc_result(request, {
+        "answer": "<img src=x onerror=window.aiInjected=1> synthetic answer",
+        "conversation_id": "00000000-0000-4000-8000-000000000000",
+        "sources": [{"source": "synthetic-policy.md", "chunk_index": 0, "similarity": 0.9}],
+    })
+    assert_visible(log.get_by_text("synthetic answer"), "Assistant answer")
+    assert_visible(log.get_by_text("synthetic-policy.md"), "Searched document")
+    assert_hidden(log.get_by_text("Thinking"), "Loading indicator after the answer")
+    if page.evaluate("window.aiInjected") or log.locator("img").count():
+        raise AssertionError("Assistant output was rendered as HTML")
+
+    rpc_result(send("Empty response"), {})
+    assert_visible(log.get_by_text("returned an empty response"), "Empty-response message")
+    rpc_result(send("Safe error"), {"error": "Synthetic safe error."})
+    assert_visible(log.get_by_text("Synthetic safe error."), "Server-side error message")
+    send("Transport failure").abort()
+    assert_visible(log.get_by_text("AI assistant is temporarily unavailable"), "Transport error message")
+    page.unroute("**/ai_odoo20/chat")
+
+    page.route("**/ai_odoo20/conversations", lambda route: rpc_result(route, {"error": "x"}))
+    page.get_by_role("button", name="Show recent conversations").click()
+    assert_visible(page.get_by_text("Recent conversations could not be loaded"), "History error message")
+    page.unroute("**/ai_odoo20/conversations")
+    page.keyboard.press("Escape")
+    return companies
 
 
 def main():
@@ -109,6 +177,8 @@ def main():
                 page.goto(url, wait_until="domcontentloaded")
                 stage = "waiting for Odoo backend shell at " + url
                 page.wait_for_selector(".o_web_client", timeout=30000)
+                # A view that finishes loading late takes the keyboard focus, as it would for a user.
+                page.wait_for_selector(".o_action_manager > *", state="attached", timeout=30000)
                 page.wait_for_timeout(1500)
                 stage = "checking floating assistant launcher at " + url
                 launcher = page.get_by_role("button", name="Open AI assistant")
@@ -141,6 +211,18 @@ def main():
                 assert_hidden(dialog, "Escape did not close the assistant dialog")
                 page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
 
+            stage = "checking chat states"
+            page.get_by_role("button", name="Open AI assistant").click()
+            check_chat_states(page)
+            switch_company = os.getenv("ODOO20_BROWSER_SWITCH_COMPANY", "").strip()
+            if switch_company:
+                stage = "checking the company switcher"
+                page.context.add_cookies([{"name": "cids", "value": switch_company, "url": base_url}])
+                page.goto(urls[0], wait_until="domcontentloaded")
+                page.get_by_role("button", name="Open AI assistant").click()
+                if check_chat_states(page) != [int(switch_company)]:
+                    raise AssertionError("The assistant did not follow the selected company")
+
             # Repeat the essential layout and keyboard checks at a narrow viewport.
             stage = "opening mobile backend path " + urls[0]
             page.set_viewport_size({"width": 375, "height": 812})
@@ -166,7 +248,10 @@ def main():
             page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Open AI assistant'")
             print("PASS: AI Odoo 20 floating assistant browser smoke checks completed.")
             print("Checked backend paths: " + ", ".join(os.getenv("ODOO20_BROWSER_PATHS", "/web").split(",")))
-            print("Checked desktop and 375px mobile viewport; no chat message or ERP mutation was performed.")
+            print("Checked desktop and 375px mobile viewport; chat states used intercepted responses; no ERP mutation was performed.")
+        except AssertionError as exc:
+            raise AssertionError("{} (while {}; focus on {})".format(
+                exc, stage, page.evaluate("document.activeElement?.outerHTML.slice(0, 160)"))) from exc
         except PlaywrightTimeoutError as exc:
             try:
                 body_text = page.locator("body").inner_text(timeout=2000)[:1200]

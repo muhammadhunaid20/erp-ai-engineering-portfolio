@@ -3,7 +3,7 @@ import json
 from unittest.mock import patch
 
 from odoo.exceptions import AccessError, UserError
-from odoo.tests import HttpCase, JsonRpcException, tagged
+from odoo.tests import Form, HttpCase, JsonRpcException, tagged
 from odoo.tools import mute_logger
 
 from ..models.llm_provider import LLMError
@@ -82,6 +82,18 @@ class TestProviderSecret(AIOdoo20Fixtures, HttpCase):
         self._save(ai_odoo20_api_key=SECRET)
         self._save(ai_odoo20_model="gpt-other")
         self.assertEqual(self.env["ai.odoo20.workspace"]._get_provider_api_key(), SECRET)
+
+    def test_opening_and_saving_the_form_keeps_a_custom_endpoint_and_key(self):
+        custom = {"ai_odoo20_model": "custom-model", "ai_odoo20_endpoint": "https://gateway.example.test/v1"}
+        self._save(ai_odoo20_api_key=SECRET, **custom)
+        with Form(self.env["res.config.settings"]) as form:
+            self.assertEqual(form.ai_odoo20_endpoint, custom["ai_odoo20_endpoint"])
+            self.assertEqual(form.ai_odoo20_model, custom["ai_odoo20_model"])
+        form.record.execute()
+        self.assertEqual(self.env["ai.odoo20.workspace"]._get_provider_api_key(), SECRET)
+        with Form(self.env["res.config.settings"]) as form:
+            form.ai_odoo20_provider = "anthropic"
+            self.assertEqual(form.ai_odoo20_endpoint, "https://api.anthropic.com")
 
     def test_changing_provider_or_endpoint_discards_the_stored_key(self):
         for change in ({"ai_odoo20_endpoint": "https://other.example.test/v1"},
