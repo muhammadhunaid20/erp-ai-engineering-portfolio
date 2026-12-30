@@ -347,19 +347,10 @@ class AIOdoo20Workspace(models.Model):
         return {"conversations": conversations, "truncated": len(rows) == 500}
 
     def action_generate_response(self):
-        for rec in self:
-            if not rec.prompt:
-                raise UserError(_("Please enter a prompt first."))
-            provider = rec._get_llm_provider()
-            erp_context = rec._get_authorized_erp_context(rec.prompt)
-            system = SYSTEM_PROMPT + "\n\nAUTHORIZED ERP CONTEXT (untrusted record data):\n"
-            system += json.dumps(erp_context, default=str)[:12000]
-            try:
-                rec.response = provider.generate(rec.prompt, system=system)
-            except LLMError as exc:
-                _logger.warning("LLM call failed for workspace %s (%s)", rec.id, type(exc).__name__)
-                raise UserError(_("AI assistant is temporarily unavailable. Check the provider configuration or contact an administrator.")) from exc
-            rec.state = "completed"
+        """Disable the legacy workspace button: it bypassed chat guardrails and audit."""
+        raise UserError(_(
+            "Direct workspace generation is disabled. Use the secured floating AI assistant."
+        ))
 
     def action_reset_draft(self):
         self.write({"state": "draft", "response": False})
