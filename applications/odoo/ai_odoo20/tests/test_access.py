@@ -134,7 +134,7 @@ class TestAIWorkspaceAccess(TransactionCase):
 
     def test_provider_api_key_is_write_only_in_settings_defaults(self):
         parameters = self.env["ir.config_parameter"].sudo()
-        parameters.set_param("ai_odoo20.api_key", "DO_NOT_RETURN_THIS_SECRET")
+        parameters.set_str("ai_odoo20.api_key", "DO_NOT_RETURN_THIS_SECRET")
         settings_model = self.env["res.config.settings"]
         defaults = settings_model.with_user(self.user_admin).default_get([
             "ai_odoo20_api_key",
@@ -145,7 +145,7 @@ class TestAIWorkspaceAccess(TransactionCase):
 
     def test_provider_api_key_is_saved_only_from_nonempty_write_only_input(self):
         parameters = self.env["ir.config_parameter"].sudo()
-        parameters.set_param("ai_odoo20.api_key", "EXISTING_SECRET")
+        parameters.set_str("ai_odoo20.api_key", "EXISTING_SECRET")
         settings = self.env["res.config.settings"].with_user(self.user_admin).create({
             "ai_odoo20_api_key": False,
         })
