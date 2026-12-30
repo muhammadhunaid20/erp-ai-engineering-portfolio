@@ -4,13 +4,13 @@
 
 - Scope: AI Odoo 20 Community and only the shared AI services required by this adapter.
 - Current PR: [#18 — Milestone 1 completion](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), base branch `develop`.
-- Latest CI-verified branch revision: `3754bd17a9d255f23c5bf5af990110ed1c66f29e`.
+- Latest CI-verified branch revision: `ed1caafe165a8b7070ac257d0705ad6c79c5c3e3`.
 - Addon version: `20.0.1.12.0`.
 - Explicit exclusions: AI Odoo 19, AI ERPNext 15, AI ERPNext 16, full financial reconciliation, and unverified Odoo Enterprise-specific behavior.
 
 ## Automated verification — passed
 
-The latest fully verified branch revision passed [GitHub Actions run #52691070149](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52691070149). All five jobs passed:
+The latest branch revision passed [GitHub Actions run #52692621317](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52692621317). All five jobs passed on `ed1caafe165a8b7070ac257d0705ad6c79c5c3e3`:
 
 - Python 3.10, 3.11, and 3.12 Milestone 1 test matrices.
 - Odoo 20 disposable runtime validation.
@@ -87,6 +87,6 @@ The bootstrap PostgreSQL `odoo` account remains a privileged administrative acco
 
 ## Release status
 
-Automated CI is green on `3754bd17a9d255f23c5bf5af990110ed1c66f29e` (run #52691070149), including the Python 3.10/3.11/3.12 validation matrix, disposable Odoo 20 runtime validation, and deployment/shared MCP validation. Target-instance browser acceptance also passed separately on 2026-12-30. Do not infer live RAG or target multi-user/company acceptance from CI or the browser smoke test; those remain separate gates. The target WSL deployment has passed backup-first runtime-role provisioning, restricted-login upgrade, live Ollama inference, and 768-dimensional embedding checks.
+Automated CI is green on `ed1caafe165a8b7070ac257d0705ad6c79c5c3e3` (run #52692621317), including the Python 3.10/3.11/3.12 validation matrix, disposable Odoo 20 runtime validation, and deployment/shared MCP validation. Target-instance browser acceptance also passed separately on 2026-12-30. Do not infer live RAG or target multi-user/company acceptance from CI or the browser smoke test; those remain separate gates. The target WSL deployment has passed backup-first runtime-role provisioning, restricted-login upgrade, live Ollama inference, and 768-dimensional embedding checks.
 
 Milestone 1 is **not yet fully accepted or ready to merge**. The live evaluation report and target-instance multi-user/company acceptance remain outstanding. OpenAI/Anthropic live endpoint acceptance is also outstanding if those providers remain release-supported. PR #18 remains a draft and has not been merged into `develop` or `main`.
