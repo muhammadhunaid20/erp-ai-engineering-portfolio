@@ -45,7 +45,7 @@ class AIOdoo20Settings(models.TransientModel):
     ai_odoo20_api_key_configured = fields.Boolean(
         string="API key configured",
         default=lambda self: bool(
-            self.env["ir.config_parameter"].sudo().get_param("ai_odoo20.api_key")
+            self.env["ir.config_parameter"].sudo().get_str("ai_odoo20.api_key")
         ),
         readonly=True,
     )
@@ -56,7 +56,7 @@ class AIOdoo20Settings(models.TransientModel):
         # a newly supplied key is persisted server-side after settings save.
         for record in self:
             if record.ai_odoo20_api_key:
-                self.env["ir.config_parameter"].sudo().set_param(
+                self.env["ir.config_parameter"].sudo().set_str(
                     "ai_odoo20.api_key", record.ai_odoo20_api_key
                 )
     ai_odoo20_timeout = fields.Integer(
