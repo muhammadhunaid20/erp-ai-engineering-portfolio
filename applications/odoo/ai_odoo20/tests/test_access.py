@@ -157,6 +157,14 @@ class TestAIWorkspaceAccess(TransactionCase):
         replacement.set_values()
         self.assertEqual(parameters.get_str("ai_odoo20.api_key"), "NEW_SECRET_VALUE")
 
+    def test_legacy_workspace_generation_path_is_disabled(self):
+        record = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
+            "name": "Legacy generation path",
+            "prompt": "Show my invoices",
+        })
+        with self.assertRaises(UserError):
+            record.action_generate_response()
+
     def test_provider_setup_action_rejects_non_administrators(self):
         # Create as the test administrator, then invoke the action as a normal user
         # so the explicit method-level group check is exercised.
