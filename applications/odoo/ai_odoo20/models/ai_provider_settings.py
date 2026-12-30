@@ -39,10 +39,26 @@ class AIOdoo20Settings(models.TransientModel):
         config_parameter="ai_odoo20.base_url",
         help="Enter the service URL reachable from the Odoo server. Ollama uses its base URL; cloud providers use their API base URL.",
     )
-    ai_odoo20_api_key = fields.Char(
-        string="API key",
-        config_parameter="ai_odoo20.api_key",
+    # Deliberately has no config_parameter: Odoo's automatic settings
+    # default_get would otherwise return the stored secret to the browser.
+    ai_odoo20_api_key = fields.Char(string="API key")
+    ai_odoo20_api_key_configured = fields.Boolean(
+        string="API key configured",
+        default=lambda self: bool(
+            self.env["ir.config_parameter"].sudo().get_param("ai_odoo20.api_key")
+        ),
+        readonly=True,
     )
+
+    def set_values(self):
+        super().set_values()
+        # Write-only semantics: blank input preserves the existing key, while
+        # a newly supplied key is persisted server-side after settings save.
+        for record in self:
+            if record.ai_odoo20_api_key:
+                self.env["ir.config_parameter"].sudo().set_param(
+                    "ai_odoo20.api_key", record.ai_odoo20_api_key
+                )
     ai_odoo20_timeout = fields.Integer(
         string="Request timeout (seconds)",
         default=DEFAULT_TIMEOUT,
