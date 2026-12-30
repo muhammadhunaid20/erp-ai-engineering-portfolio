@@ -31,12 +31,12 @@ This is a development-beta portfolio demonstration, not a production-certificati
 - PostgreSQL RAG schema and forced-row-level-security checks using restricted database roles.
 - Provider adapter unit tests for Ollama, OpenAI, and Anthropic success/error handling.
 - Playwright browser interaction checks in CI for desktop and a 375px mobile viewport.
-- Target WSL evidence supplied for backup-first restricted runtime-role provisioning, live Ollama chat inference, and 768-dimensional embeddings.
+- Target WSL evidence supplied for backup-first restricted runtime-role provisioning, live Ollama chat inference, 768-dimensional embeddings, and a successful non-admin Playwright browser run on desktop and 375px mobile.
 
 ## Important boundaries
 
-- The target WSL Playwright run must be completed before claiming target-instance browser acceptance. A local browser launch failure caused by missing Ubuntu shared libraries is a developer test-environment issue; it is not a missing Odoo addon dependency.
-- A live end-to-end RAG evaluation report against the target Odoo instance has not yet been produced. The evaluation runner requires documented synthetic fixtures in a separate disposable database.
+- Target WSL Playwright browser acceptance passed on 2026-12-30 against `odoo20_ai_test` using a non-admin internal user. The test covered the assistant launcher, dialog, composer focus, conversation history, keyboard dismissal/focus restoration, and mobile viewport bounds. It did not send chat messages or mutate ERP records.
+- A live end-to-end RAG evaluation report against a dedicated disposable Odoo database has not yet been produced. The evaluation runner requires documented synthetic fixtures in a separate disposable database.
 - Live OpenAI and Anthropic endpoints have not been accepted; unit tests are not live-provider verification.
 - MCP ERP-record tools remain disabled pending verified delegated identity and native Odoo authorization.
 - Payroll, complete Trial Balance versus Stock Balance reconciliation, Odoo Enterprise certification, and the other ERP adapters are outside this milestone.
