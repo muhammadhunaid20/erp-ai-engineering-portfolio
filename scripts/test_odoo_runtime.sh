@@ -18,7 +18,12 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 docker compose version >/dev/null
 
-PROJECT="ai-odoo-runtime-${ODOO_VERSION//./}"
+# Always generated, never configurable: cleanup removes this project's volumes, so the
+# name must not be able to match an existing stack.
+PROJECT="ai-odoo-runtime-$$-$RANDOM"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-pgvector/pgvector:pg16}"
+ODOO_IMAGE="${ODOO_IMAGE:-odoo:$ODOO_VERSION}"
+export POSTGRES_IMAGE ODOO_IMAGE
 ODOO_INIT_MODULES="$ODOO_ADDON"
 ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
 MILESTONE1_BASE_SHA="${MILESTONE1_BASE_SHA:-}"
@@ -51,6 +56,9 @@ trap cleanup EXIT INT TERM
 pull_with_retry() {
   local image="$1"
   local attempt
+  if [[ -z "${CI:-}" ]] && docker image inspect "$image" >/dev/null 2>&1; then
+    return 0
+  fi
   for attempt in 1 2 3; do
     if docker pull "$image"; then
       return 0
@@ -67,8 +75,8 @@ pull_with_retry() {
 printf 'Validating disposable Odoo %s runtime harness for %s...\n' "$ODOO_VERSION" "$ODOO_ADDON"
 compose config -q
 # Retry transient registry/network failures before Compose starts the disposable DB.
-pull_with_retry pgvector/pgvector:pg16
-pull_with_retry "odoo:$ODOO_VERSION"
+pull_with_retry "$POSTGRES_IMAGE"
+pull_with_retry "$ODOO_IMAGE"
 compose up -d --wait db
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
   printf 'Creating the disposable Odoo database as its non-superuser application role...\n'
@@ -122,7 +130,7 @@ if [[ "$ODOO_ADDON" == "ai_odoo20" && -n "$MILESTONE1_BASE_SHA" ]]; then
   ODOO_ADDON_PATH="$PREVIOUS_ADDON_PATH"
   printf 'Installing the previous supported addon version before upgrade...\n'
   run_odoo_cli \
-    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
     --init="$ODOO_INIT_MODULES" --stop-after-init --without-demo \
@@ -135,7 +143,7 @@ fi
 if [[ "$ODOO_ADDON" == "ai_odoo20" ]]; then
   printf 'Creating an application record before upgrade...\n'
   run_odoo_cli shell \
-    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
 record = env["ai.odoo20.workspace"].create({
@@ -152,7 +160,7 @@ PY
   printf 'Verifying upgrade to the current AI Odoo 20 addon revision preserves application data...\n'
   ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
   run_odoo_cli \
-    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
     --update=ai_odoo20 --test-enable --test-tags=/ai_odoo20 \
@@ -160,7 +168,7 @@ PY
     --max-cron-threads=0 --workers=0 --log-level=test
 
   run_odoo_cli shell \
-    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
 record = env["ai.odoo20.workspace"].search([
@@ -174,7 +182,7 @@ PY
 
   printf 'Verifying addon uninstall and clean reinstall...\n'
   run_odoo_cli shell \
-    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
 module = env["ir.module.module"].search([("name", "=", "ai_odoo20")], limit=1)
@@ -183,14 +191,14 @@ module.button_immediate_uninstall()
 PY
 
   run_odoo_cli \
-    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons \
     --init=ai_odoo20 --stop-after-init --without-demo \
     --max-cron-threads=0 --workers=0 --log-level=warn
 
   run_odoo_cli shell \
-    --database=ai_odoo_runtime --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
 module = env["ir.module.module"].search([("name", "=", "ai_odoo20")], limit=1)
@@ -212,7 +220,7 @@ PY
     ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
   fi
   run_odoo_cli shell \
-    --database=ai_odoo_runtime_rollback --db_host=db --db_port=5432 \
+    --database=ai_odoo_runtime_rollback --db_host=ai-runtime-db --db_port=5432 \
     --db_user=odoo --db_password=odoo-runtime-test \
     --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
 assert env["ai.odoo20.workspace"].search_count([
@@ -224,16 +232,20 @@ PY
 
   printf 'Verifying project/company RLS using the separate non-owner MCP role...\n'
   compose exec -T db psql -U ai_rag_mcp -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
+  printf 'Calling the shared MCP tools against the disposable database...\n'
+  compose run --rm --build --no-deps -T mcp-test
   printf 'Creating a disposable non-admin user for browser acceptance...\n'
   BROWSER_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
   export BROWSER_PASSWORD
   ODOO_ADDON_PATH="$ROOT/applications/odoo/$ODOO_ADDON"
-  compose run --rm --no-deps -T odoo-test odoo shell --database=ai_odoo_runtime --db_host=db --db_port=5432 --db_user=odoo --db_password=odoo-runtime-test --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
+  compose run --rm --no-deps -T odoo-test odoo shell --database=ai_odoo_runtime --db_host=ai-runtime-db --db_port=5432 --db_user=odoo --db_password=odoo-runtime-test --addons-path=/usr/lib/python3/dist-packages/odoo/addons,/mnt/extra-addons <<'PY'
 import os
 from odoo import Command
 
 company = env.company
-groups = [env.ref("base.group_user").id]
+second = env["res.company"].search([("name", "=", "AI Browser QA Company B")], limit=1) or \
+    env["res.company"].create({"name": "AI Browser QA Company B"})
+groups = [env.ref("base.group_user").id, env.ref("stock.group_stock_user").id]
 users = env["res.users"].sudo().with_context(no_reset_password=True)
 user = users.search([("login", "=", "ai-browser-qa")], limit=1)
 values = {
@@ -241,7 +253,7 @@ values = {
     "login": "ai-browser-qa",
     "email": "ai-browser-qa@example.test",
     "company_id": company.id,
-    "company_ids": [Command.set([company.id])],
+    "company_ids": [Command.set([company.id, second.id])],
     "group_ids": [Command.set(groups)],
 }
 if user:
@@ -254,29 +266,47 @@ assert user.has_group("base.group_user")
 assert not user.has_group("base.group_system")
 print("Created non-admin browser acceptance user.")
 PY
+  SECOND_COMPANY_ID="$(compose exec -T db psql -U postgres -d ai_odoo_runtime -At -c \
+    "SELECT id FROM res_company WHERE name = 'AI Browser QA Company B'")"
 
   printf 'Starting disposable Odoo web service for browser acceptance...\n'
   compose up -d --wait odoo-web
+  WEB_URL="http://$(compose port odoo-web 8069)"
   for attempt in $(seq 1 60); do
-    if curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+    if curl -fsS "$WEB_URL/web/login" >/dev/null; then
       break
     fi
     sleep 2
   done
-  if ! curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+  if ! curl -fsS "$WEB_URL/web/login" >/dev/null; then
     compose logs odoo-web
     printf 'Odoo web service did not become ready for browser acceptance.\n' >&2
     exit 1
   fi
 
-  printf 'Installing Playwright and Chromium for real browser acceptance...\n'
-  BROWSER_VENV="$(mktemp -d)"
-  python3 -m venv "$BROWSER_VENV"
-  "$BROWSER_VENV/bin/pip" install --quiet playwright
-  "$BROWSER_VENV/bin/python" -m playwright install --with-deps chromium
+  # Test-only dependency: neither the addon nor any container uses Playwright.
+  # System packages are installed only in CI; locally, install them once yourself
+  # with "playwright install-deps chromium".
+  BROWSER_PYTHON="${ODOO20_BROWSER_PYTHON:-}"
+  if [[ -z "$BROWSER_PYTHON" ]]; then
+    printf 'Installing Playwright and Chromium for real browser acceptance...\n'
+    BROWSER_VENV="$(mktemp -d)"
+    python3 -m venv "$BROWSER_VENV"
+    BROWSER_PYTHON="$BROWSER_VENV/bin/python"
+    "$BROWSER_PYTHON" -m pip install --quiet -r "$ROOT/requirements-browser.txt"
+    if [[ -n "${CI:-}" ]]; then
+      "$BROWSER_PYTHON" -m playwright install --with-deps chromium
+    else
+      "$BROWSER_PYTHON" -m playwright install chromium
+    fi
+  fi
 
   printf 'Running desktop and mobile assistant checks as a non-admin user...\n'
-  ODOO20_BROWSER_URL="http://127.0.0.1:8069" ODOO20_BROWSER_LOGIN="ai-browser-qa" ODOO20_BROWSER_PASSWORD="$BROWSER_PASSWORD" "$BROWSER_VENV/bin/python" "$ROOT/scripts/test_odoo20_browser.py"
+  # Home, a list, a form and two reports.
+  ODOO20_BROWSER_PATHS="${ODOO20_BROWSER_PATHS:-/web,/odoo/action-ai_odoo20.action_ai_odoo20_workspace,/odoo/action-ai_odoo20.action_ai_odoo20_workspace/new,/odoo/moves-analysis,/odoo/stock-report}" \
+    ODOO20_BROWSER_SWITCH_COMPANY="$SECOND_COMPANY_ID" \
+    ODOO20_BROWSER_URL="$WEB_URL" ODOO20_BROWSER_LOGIN="ai-browser-qa" ODOO20_BROWSER_PASSWORD="$BROWSER_PASSWORD" \
+    "$BROWSER_PYTHON" "$ROOT/scripts/test_odoo20_browser.py"
   unset BROWSER_PASSWORD
   printf 'PASS: %s installed; framework, RAG, PostgreSQL RLS, and non-admin browser checks passed.\n' "$ODOO_ADDON"
 fi

@@ -1,6 +1,8 @@
+# Disposable test stack. It starts no model server and publishes one port, on
+# loopback, chosen by Docker so that it cannot collide with a running Odoo.
 services:
   db:
-    image: pgvector/pgvector:pg16
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg16}
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -12,18 +14,23 @@ services:
       retries: 20
     tmpfs:
       - /var/lib/postgresql/data
+    networks:
+      default:
+        aliases:
+          # "db" can resolve to another stack when a service also joins a shared network.
+          - ai-runtime-db
     volumes:
       - ./postgres-init/001-create-odoo-role.sql:/docker-entrypoint-initdb.d/001-create-odoo-role.sql:ro
       - ../../ai-platform/mcp/migrations/001_knowledge_and_audit.sql:/opt/ai-knowledge-migration.sql:ro
       - ./verify_rag_rls.sql:/opt/verify-rag-rls.sql:ro
 
   odoo-test:
-    image: odoo:${ODOO_VERSION:-20.0}
+    image: ${ODOO_IMAGE:-odoo:20.0}
     depends_on:
       db:
         condition: service_healthy
     environment:
-      HOST: db
+      HOST: ai-runtime-db
       USER: odoo
       PASSWORD: odoo-runtime-test
       BROWSER_PASSWORD: ${BROWSER_PASSWORD:-}
@@ -35,7 +42,7 @@ services:
     command:
       - odoo
       - --database=ai_odoo_runtime
-      - --db_host=db
+      - --db_host=ai-runtime-db
       - --db_port=5432
       - --db_user=odoo
       - --db_password=odoo-runtime-test
@@ -49,29 +56,17 @@ services:
       - --workers=0
       - --log-level=test
 
-  ollama:
-    image: ollama/ollama:latest
-    ports:
-      - "127.0.0.1:11434:11434"
-    volumes:
-      - ollama_data:/root/.ollama
-    healthcheck:
-      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
-      interval: 5s
-      timeout: 5s
-      retries: 30
-
   odoo-web:
-    image: odoo:${ODOO_VERSION:-20.0}
+    image: ${ODOO_IMAGE:-odoo:20.0}
     depends_on:
       db:
         condition: service_healthy
     environment:
-      HOST: db
+      HOST: ai-runtime-db
       USER: odoo
       PASSWORD: odoo-runtime-test
     ports:
-      - "127.0.0.1:8069:8069"
+      - "127.0.0.1:${ODOO_TEST_PORT:-0}:8069"
     volumes:
       - ${ODOO_ADDON_PATH:-../../applications/odoo/ai_odoo20}:/mnt/extra-addons/${ODOO_ADDON:-ai_odoo20}:ro
       # Every step runs in a new container; without a shared filestore, asset bundles
@@ -80,7 +75,7 @@ services:
     command:
       - odoo
       - --database=ai_odoo_runtime
-      - --db_host=db
+      - --db_host=ai-runtime-db
       - --db_port=5432
       - --db_user=odoo
       - --db_password=odoo-runtime-test
@@ -90,6 +85,22 @@ services:
       - --workers=0
       - --log-level=warn
 
+  mcp-test:
+    build: ../../ai-platform/mcp
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: ai-runtime-db
+      PGDATABASE: ai_odoo_runtime
+      PGUSER: ai_rag_mcp
+      PGPASSWORD: ai-rag-runtime-test
+      PROJECT_KEY: project_a
+      MCP_ACTOR_ID: runtime-harness
+      OLLAMA_URL: http://ollama:11434
+    volumes:
+      - ./verify_mcp_tools.py:/opt/verify_mcp_tools.py:ro
+    command: ["python", "/opt/verify_mcp_tools.py"]
+
 volumes:
   odoo_data:
-  ollama_data:

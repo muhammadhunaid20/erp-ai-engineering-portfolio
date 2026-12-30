@@ -30,20 +30,12 @@ jobs:
         run: python -m pip install -r requirements-dev.txt
       - name: Validate shared MCP hash-locked dependencies
         run: python -m pip install --dry-run --require-hashes -r ai-platform/mcp/requirements.lock
-      - name: Validate Odoo 20 runtime shell harness syntax
-        run: bash -n scripts/test_odoo_runtime.sh
-      - name: Run Odoo 20 and shared-service Milestone 1 tests
-        run: >-
-          python -m pytest
-          tests/test_ai_odoo20.py
-          tests/test_evaluation_runner.py
-          tests/test_mcp_security_contract.py
-          tests/test_rag_knowledge.py
-          tests/test_odoo20_evaluation_adapter.py
-          tests/test_odoo20_diagnostics.py
-          tests/test_odoo20_response_guardrails.py
-          tests/test_milestone1_scope.py
-          tests/test_odoo20_browser_harness.py
+      - name: Check shell script syntax
+        run: git ls-files -z '*.sh' | xargs -0 -n1 bash -n
+      - name: Validate portability rules
+        run: python scripts/validate_portability.py
+      - name: Run the complete repository test suite
+        run: python -m pytest
       - name: Check installed dependency consistency
         run: python -m pip check
       - name: Compile Odoo 20 and shared AI service Python source
@@ -51,16 +43,9 @@ jobs:
           python -m compileall -q
           ai-platform
           applications/odoo/ai_odoo20
-          scripts/test_odoo20_browser.py
-          tests/test_ai_odoo20.py
-          tests/test_evaluation_runner.py
-          tests/test_mcp_security_contract.py
-          tests/test_rag_knowledge.py
-          tests/test_odoo20_evaluation_adapter.py
-          tests/test_odoo20_diagnostics.py
-          tests/test_odoo20_response_guardrails.py
-          tests/test_milestone1_scope.py
-          tests/test_odoo20_browser_harness.py
+          deployment
+          scripts
+          tests
 
   odoo20-runtime-validation:
     runs-on: ubuntu-latest
@@ -80,8 +65,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate Odoo runtime-role provisioning script syntax
-        run: bash -n deployment/provision-odoo-runtime-role.sh
       - name: Validate shared AI services Compose
         run: docker compose -f deployment/ai-services.compose.yaml config -q
       - name: Validate Odoo 20 integration-test Compose

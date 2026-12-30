@@ -1,0 +1,2 @@
+# Browser acceptance only. Not a dependency of the addon or of any container.
+playwright==1.66.1
