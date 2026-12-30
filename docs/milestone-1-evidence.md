@@ -4,13 +4,13 @@
 
 - Scope: AI Odoo 20 Community and only the shared AI services required by this adapter.
 - Current PR: [#18 — Milestone 1 completion](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), base branch `develop`.
-- Latest CI-verified implementation revision: `76b53bb6e2c4d5ea40bb79f6c03fc39a1b1eaea3`.
+- Latest CI-verified implementation revision: `4c448e45c82dcf35e1d79f2e7949e3b022452e03`.
 - Addon version: `20.0.1.12.0`.
 - Explicit exclusions: AI Odoo 19, AI ERPNext 15, AI ERPNext 16, full financial reconciliation, and unverified Odoo Enterprise-specific behavior.
 
 ## Automated verification — passed
 
-The latest revision passed [GitHub Actions run #52611841225](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52611841225). All five jobs passed:
+The latest fully verified revision passed [GitHub Actions run #52617013423](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52617013423). All five jobs passed:
 
 - Python 3.10, 3.11, and 3.12 Milestone 1 test matrices.
 - Odoo 20 disposable runtime validation.
@@ -87,6 +87,6 @@ The bootstrap PostgreSQL `odoo` account remains a privileged administrative acco
 
 ## Release status
 
-Automated CI is green on `76b53bb6e2c4d5ea40bb79f6c03fc39a1b1eaea3` (run #52611841225), including disposable Odoo lifecycle, forced RLS, multi-user/company contract tests, and non-admin desktop/mobile browser checks. The target WSL deployment has passed backup-first runtime-role provisioning, restricted-login upgrade, live Ollama inference, and 768-dimensional embedding checks.
+Automated CI is green on `4c448e45c82dcf35e1d79f2e7949e3b022452e03` (run #52617013423), including the Python 3.10/3.11/3.12 validation matrix, disposable Odoo 20 runtime validation, and deployment/shared MCP validation. Do not infer target-instance browser or live RAG acceptance from CI; those remain separate gates. The target WSL deployment has passed backup-first runtime-role provisioning, restricted-login upgrade, live Ollama inference, and 768-dimensional embedding checks.
 
 Milestone 1 is **not yet fully accepted or ready to merge**. The live evaluation report, target-instance browser run, and target-instance multi-user/company acceptance remain outstanding. OpenAI/Anthropic live endpoint acceptance is also outstanding if those providers remain release-supported. PR #18 remains a draft and has not been merged into `develop` or `main`.
