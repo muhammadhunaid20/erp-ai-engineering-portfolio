@@ -120,17 +120,23 @@ class TestAIWorkspaceAccess(TransactionCase):
         with self.assertRaises(UserError):
             workspace._get_llm_provider()
 
-    def test_system_administrator_role_can_manage_other_users_workspaces(self):
+    def test_administrator_role_does_not_expose_other_users_conversations(self):
+        # The security invariant replaces an earlier test that let administrators in.
         private_record = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
             "name": "Owner-only prompt",
-            "prompt": "Private to the owner unless administrator",
+            "prompt": "Private to the owner, administrators included",
         })
-        admin_rows = self.env["ai.odoo20.workspace"].with_user(self.user_admin).search(
-            [("id", "=", private_record.id)]
-        )
-        self.assertEqual(admin_rows, private_record)
+        as_admin = private_record.with_user(self.user_admin)
         self.assertTrue(self.user_admin.has_group("base.group_system"))
-        self.assertFalse(self.user_a.has_group("base.group_system"))
+        self.assertFalse(as_admin.search([("id", "=", private_record.id)]))
+        for operation in (
+            lambda: as_admin.read(["prompt"]),
+            lambda: as_admin.write({"name": "changed"}),
+            lambda: as_admin.unlink(),
+            lambda: as_admin.action_generate_response(),
+        ):
+            with self.assertRaises(AccessError):
+                operation()
 
     def test_provider_setup_action_rejects_non_administrators(self):
         # Create as the test administrator, then invoke the action as a normal user
@@ -181,7 +187,7 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertEqual(failed_result["params"]["type"], "warning")
         self.assertEqual(parameters.get_str("ai_odoo20.llm_provider"), "ollama")
         self.assertNotEqual(
-            parameters.get_str("ai_odoo20.api_key"),
+            self.env["ai.odoo20.workspace"]._get_provider_api_key(),
             "must-not-be-saved",
         )
         provider_events = self.env["ai.odoo20.audit"].search([
@@ -324,7 +330,7 @@ class TestAIWorkspaceAccess(TransactionCase):
             def __exit__(self, *args):
                 return False
 
-            def read(self):
+            def read(self, limit=-1):
                 vector = [1.0] + [0.0] * 767
                 return json.dumps({"embeddings": [vector]}).encode("utf-8")
 
@@ -335,11 +341,12 @@ class TestAIWorkspaceAccess(TransactionCase):
         ):
             chunks = search_knowledge(user_env, "inventory policy")
 
-        self.assertTrue(chunks)
-        self.assertEqual(chunks[0]["source"], "milestone-1-approved-policy.md")
-        self.assertEqual(chunks[0]["chunk_index"], 0)
-        self.assertEqual(chunks[0]["content"], "Milestone 1 approved shared policy.")
-        self.assertAlmostEqual(chunks[0]["similarity"], 1.0, places=4)
+        # The harness seeds several scopes with the same embedding, so order is not significant.
+        shared = [chunk for chunk in chunks if chunk["source"] == "milestone-1-approved-policy.md"]
+        self.assertEqual(len(shared), 1)
+        self.assertEqual(shared[0]["chunk_index"], 0)
+        self.assertEqual(shared[0]["content"], "Milestone 1 approved shared policy.")
+        self.assertAlmostEqual(shared[0]["similarity"], 1.0, places=4)
 
     def test_failed_erp_model_query_does_not_abort_request_transaction(self):
         from ..models import ai_odoo20_workspace as workspace_module

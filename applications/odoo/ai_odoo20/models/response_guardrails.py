@@ -1,19 +1,155 @@
-"""Bounded validation for model-generated Odoo 20 assistant responses."""
-import re
+"""Evidence-aware validation for model-generated Odoo 20 assistant responses.
 
+Pattern checks cannot prove that a sentence is true. They reject figures, record
+references, and sources that do not occur in the evidence supplied to the model.
+A real figure attached to the wrong label can still pass, so users must verify
+important results.
+"""
+import re
+from decimal import Decimal, InvalidOperation
+
+from .assistant_policy import RECORD_REFERENCE_RE
 
 MAX_RESPONSE_CHARS = 12000
 _CITATION_RE = re.compile(
     r"\[source:\s*([^\];]{1,240});\s*chunk_index:\s*(\d{1,8})\s*\]",
     re.IGNORECASE,
 )
+_LIVE_SOURCE_RE = re.compile(r"\bsource\s*:(?!\s*(?:the\s+)?(?:odoo|erp|live|authorized)\b)", re.IGNORECASE)
+_FILENAME_RE = re.compile(r"\b[\w-]+(?:\.[\w-]+)*\.(?:md|txt|pdf|docx?|xlsx?|csv)\b", re.IGNORECASE)
+_PROMPT_MARKERS = (
+    "authorized erp context (untrusted", "untrusted screen metadata (",
+    "retrieved knowledge context (untrusted", "you are an assistant operating inside odoo erp",
+)
+_NO_EVIDENCE_RE = re.compile(
+    r"\b(?:no (?:supporting|relevant|matching|approved)|not (?:available|found|covered|enough)|"
+    r"cannot|can't|could not|couldn't|unable to|insufficient|does not (?:contain|include|say|mention|specify)|"
+    r"do not (?:contain|include|have|mention))\b",
+    re.IGNORECASE,
+)
+
+_CURRENCY = r"(?:PKR|Rs\.?|USD|EUR|GBP|AED|SAR|INR|US\$|[$\u20ac\u00a3\u20b9\u20a8])"
+_SCALES = {
+    "k": 1000, "thousand": 1000, "lakh": 100000, "lakhs": 100000, "lac": 100000,
+    "m": 1000000, "mn": 1000000, "million": 1000000, "crore": 10000000, "crores": 10000000,
+    "bn": 1000000000, "billion": 1000000000,
+}
+_NUMBER_RE = re.compile(
+    r"(?<![\w.,])(?P<before>" + _CURRENCY + r"\s*)?[-+]?(?P<number>\d+(?:[.,'\u00a0\u202f]\d+)*)"
+    r"(?:\s?(?P<scale>" + "|".join(sorted(_SCALES, key=len, reverse=True)) + r")\b)?"
+    r"(?P<after>\s*(?:%|percent\b|" + _CURRENCY + r"(?!\w)))?",
+    re.IGNORECASE,
+)
+_DATE_RE = re.compile(
+    r"\b\d{4}-\d{1,2}-\d{1,2}(?:[T ]\d{1,2}:\d{2}(?::\d{2})?)?\b|\b\d{1,2}[/.]\d{1,2}[/.]\d{4}\b|"
+    r"\b\d{1,2}:\d{2}(?::\d{2})?\b"
+)
+_LIST_MARKER_RE = re.compile(r"(?m)^\s*(?:\d{1,3}[.)]|#{1,6})\s+")
+_COUNTED_RE = re.compile(
+    r"\s*(?:\w+\s+){0,2}?(?:records?|invoices?|bills?|payments?|orders?|quotations?|customers?|"
+    r"vendors?|suppliers?|partners?|products?|items?|units?|pieces?|pcs|moves?|transfers?|deliver(?:y|ies)|"
+    r"receipts?|employees?|staff|leads?|opportunit(?:y|ies)|entries|jobs?|days?|hours?)\b",
+    re.IGNORECASE,
+)
+_LABELLED_RE = re.compile(
+    r"\b(?:total|sum|balance|amount|quantity|qty|count|value|price|worth|revenue|due|owed?)\b[^.\n\d]{0,30}$",
+    re.IGNORECASE,
+)
 
 
 class AIResponseValidationError(ValueError):
-    """The model response is malformed, unbounded, or contains an unverifiable citation."""
+    """The response is malformed, unbounded, or not supported by the supplied evidence."""
+
+    def __init__(self, message, reason_code="invalid_model_output"):
+        super().__init__(message)
+        self.reason_code = reason_code
 
 
-def validate_ai_response(answer, knowledge_context=None):
+def _parse_number(text):
+    text = re.sub(r"['\u00a0\u202f]", "", text)
+    if "," in text and "." in text:
+        decimal = max(text.rfind(","), text.rfind("."))
+        text = re.sub(r"[.,]", "", text[:decimal]) + "." + text[decimal + 1:]
+    elif "," in text:
+        head, _, tail = text.rpartition(",")
+        text = head.replace(",", "") + ("" if len(tail) == 3 else ".") + tail
+    elif text.count(".") > 1:
+        text = text.replace(".", "")
+    try:
+        return abs(Decimal(text)).normalize()
+    except InvalidOperation:
+        return None
+
+
+def _is_many2one(value):
+    return (
+        isinstance(value, (list, tuple)) and len(value) == 2
+        and isinstance(value[0], int) and isinstance(value[1], str)
+    )
+
+
+def _collect_evidence(value, numbers, texts):
+    """Collect figures and text; database identifiers are never evidence for a figure."""
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key != "id" and not str(key).endswith("_id") or _is_many2one(item):
+                _collect_evidence(item, numbers, texts)
+    elif _is_many2one(value):
+        _collect_evidence(value[1], numbers, texts)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _collect_evidence(item, numbers, texts)
+    elif isinstance(value, bool) or value is None:
+        return
+    elif isinstance(value, (int, float)):
+        parsed = _parse_number(format(Decimal(str(value)), "f").lstrip("-"))
+        if parsed is not None:
+            numbers.add(parsed)
+    else:
+        text = str(value)
+        texts.append(text)
+        # Digits inside a date, record reference or file name do not support a figure.
+        for pattern in (_DATE_RE, _FILENAME_RE, RECORD_REFERENCE_RE):
+            text = pattern.sub(" ", text)
+        for match in _NUMBER_RE.finditer(text):
+            parsed = _parse_number(match.group("number"))
+            if parsed is not None:
+                numbers.add(parsed)
+                if match.group("scale"):
+                    numbers.add((parsed * _SCALES[match.group("scale").lower()]).normalize())
+
+
+def _check_figures(answer, numbers):
+    text = _LIST_MARKER_RE.sub(" ", _DATE_RE.sub(" ", answer))
+    for match in _NUMBER_RE.finditer(text):
+        raw = match.group("number")
+        value = _parse_number(raw)
+        if value is None:
+            continue
+        scale = match.group("scale")
+        if scale:
+            value = (value * _SCALES[scale.lower()]).normalize()
+        is_plain_year = raw.isdigit() and len(raw) == 4 and 1900 <= int(raw) <= 2100
+        is_claim = bool(
+            match.group("before") or match.group("after") or scale
+            or (not raw.isdigit())
+            or (len(raw) >= 4 and not is_plain_year)
+            or _COUNTED_RE.match(text, match.end())
+            or (not is_plain_year and _LABELLED_RE.search(text[max(0, match.start() - 60):match.start()]))
+        )
+        if is_claim and value not in numbers:
+            raise AIResponseValidationError(
+                "AI response contains a figure that is not present in the supplied evidence.",
+                "unsupported_figure",
+            )
+
+
+def validate_ai_response(answer, knowledge_context=None, erp_context=None, prompt="", require_citation=False):
+    """Return the stripped answer, or raise when it is not supported by the evidence.
+
+    ``prompt`` may only justify repeating a reference or file name the user typed; a
+    figure typed by the user is not evidence that the figure is correct.
+    """
     if not isinstance(answer, str):
         raise AIResponseValidationError("AI response must be text.")
     answer = answer.strip()
@@ -21,11 +157,13 @@ def validate_ai_response(answer, knowledge_context=None):
         raise AIResponseValidationError("AI response is empty.")
     if len(answer) > MAX_RESPONSE_CHARS:
         raise AIResponseValidationError("AI response exceeds the configured output limit.")
+    lowered = answer.lower()
+    if any(marker in lowered for marker in _PROMPT_MARKERS):
+        raise AIResponseValidationError("AI response repeats internal instructions.", "internal_prompt_disclosed")
 
     retrieved = set()
-    for chunk in knowledge_context or []:
-        if not isinstance(chunk, dict):
-            continue
+    chunks = [chunk for chunk in knowledge_context or [] if isinstance(chunk, dict)]
+    for chunk in chunks:
         source = chunk.get("source")
         chunk_index = chunk.get("chunk_index")
         if isinstance(source, str) and isinstance(chunk_index, int) and not isinstance(chunk_index, bool):
@@ -34,17 +172,29 @@ def validate_ai_response(answer, knowledge_context=None):
     citations = list(_CITATION_RE.finditer(answer))
     source_tags = re.findall(r"\[source:", answer, re.IGNORECASE)
     if len(source_tags) != len(citations):
-        raise AIResponseValidationError("AI response contains a malformed source citation.")
-    if (
-        re.search(r"\bsource\s*:", answer, re.IGNORECASE)
-        or re.search(r"\bchunk_index\b", answer, re.IGNORECASE)
-    ) and not citations:
-        raise AIResponseValidationError("AI response must use the verifiable source citation format.")
+        raise AIResponseValidationError("AI response contains a malformed source citation.", "invalid_citation")
+    prose = _CITATION_RE.sub(" ", answer)
+    if _LIVE_SOURCE_RE.search(prose) or re.search(r"\bchunk_index\b", prose, re.IGNORECASE):
+        raise AIResponseValidationError(
+            "AI response must use the verifiable source citation format.", "invalid_citation")
 
     for citation in citations:
-        cited_source = citation.group(1).strip()
-        cited_index = int(citation.group(2))
-        if (cited_source, cited_index) not in retrieved:
-            raise AIResponseValidationError("AI response contains a source citation not present in retrieved context.")
+        if (citation.group(1).strip(), int(citation.group(2))) not in retrieved:
+            raise AIResponseValidationError(
+                "AI response contains a source citation not present in retrieved context.", "invalid_citation")
+    if require_citation and retrieved and not citations and not _NO_EVIDENCE_RE.search(prose):
+        raise AIResponseValidationError(
+            "AI response uses retrieved knowledge without citing it.", "missing_citation")
 
+    numbers, texts = set(), []
+    _collect_evidence([{"source": c.get("source"), "content": c.get("content")} for c in chunks], numbers, texts)
+    _collect_evidence(erp_context or {}, numbers, texts)
+    known_text = "\n".join(texts + [prompt or ""]).casefold()
+    for pattern in (_FILENAME_RE, RECORD_REFERENCE_RE):
+        if any(match.group().casefold() not in known_text for match in pattern.finditer(prose)):
+            raise AIResponseValidationError(
+                "AI response names a source or record that is not present in the supplied evidence.",
+                "unsupported_reference",
+            )
+    _check_figures(RECORD_REFERENCE_RE.sub(" ", _FILENAME_RE.sub(" ", prose)), numbers)
     return answer

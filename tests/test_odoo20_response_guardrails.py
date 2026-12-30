@@ -1,19 +1,8 @@
-import importlib.util
-from pathlib import Path
 import unittest
 
+from addon_models import load
 
-MODULE_PATH = (
-    Path(__file__).parents[1]
-    / "applications"
-    / "odoo"
-    / "ai_odoo20"
-    / "models"
-    / "response_guardrails.py"
-)
-SPEC = importlib.util.spec_from_file_location("ai_odoo20_response_guardrails", MODULE_PATH)
-guardrails = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(guardrails)
+guardrails = load("response_guardrails")
 
 
 class Odoo20ResponseGuardrailTests(unittest.TestCase):
@@ -68,6 +57,81 @@ class Odoo20ResponseGuardrailTests(unittest.TestCase):
             guardrails.validate_ai_response(
                 "[source: approved-policy.md; chunk_index: 2]", []
             )
+
+
+def _record(**values):
+    return {"records": [{"model": "account.move", "records_returned": 1, "truncated": False,
+                         "data": [{"id": 4242, "name": "INV/2026/00042", "partner_id": (909, "Synthetic Ltd"),
+                                   "amount_total": 1234.5, "invoice_date": "2026-11-05", **values}]}]}
+
+
+class EvidenceTests(unittest.TestCase):
+    def check(self, answer, erp=None, knowledge=None, prompt="", **options):
+        return guardrails.validate_ai_response(answer, knowledge, erp, prompt, **options)
+
+    def assertRejected(self, reason, answer, **evidence):
+        with self.assertRaises(guardrails.AIResponseValidationError) as raised:
+            self.check(answer, **evidence)
+        self.assertEqual(raised.exception.reason_code, reason)
+
+    def test_invented_figures_are_rejected(self):
+        for answer in (
+            "Your total payable is PKR 999,999 across 42 invoices.",
+            "You have 42 open invoices.",
+            "The balance is 17.",
+            "Revenue grew by 12%.",
+            "About 1.5 million is outstanding.",
+            "The value is 1,23,456.",
+            "It costs $5.",
+            "It costs 5 EUR.",
+            "The amount is 1.234,56.",
+        ):
+            for erp in (None, _record()):
+                with self.subTest(answer=answer, erp=bool(erp)):
+                    self.assertRejected("unsupported_figure", answer, erp=erp)
+
+    def test_figures_from_records_or_documents_are_accepted(self):
+        for answer in (
+            "Invoice INV/2026/00042 totals PKR 1,234.50.",
+            "The amount is 1234.5.",
+            "The amount is 1.234,50 EUR.",
+            "I found 1 invoice dated 2026-11-05.",
+        ):
+            with self.subTest(answer=answer):
+                self.assertEqual(self.check(answer, erp=_record()), answer)
+        chunk = [{"source": "p.md", "chunk_index": 0, "content": "Adjustments above 5 thousand need approval."}]
+        self.assertTrue(self.check(
+            "Approval is needed above 5,000. [source: p.md; chunk_index: 0]", knowledge=chunk))
+
+    def test_database_ids_and_user_supplied_figures_are_not_evidence(self):
+        self.assertRejected("unsupported_figure", "You have 4242 invoices.", erp=_record())
+        self.assertRejected("unsupported_figure", "You have 909 invoices.", erp=_record())
+        self.assertRejected("unsupported_figure", "Yes, the total is 777,000.",
+                            erp=_record(), prompt="Is the total 777,000?")
+
+    def test_plain_text_numbers_are_not_mistaken_for_claims(self):
+        for answer in ("1. Open Inventory.\n2. Select a product.", "Odoo 20 was used in 2026.",
+                       "Follow step 3 at 10:30."):
+            with self.subTest(answer=answer):
+                self.assertEqual(self.check(answer), answer)
+
+    def test_invented_references_and_file_names_are_rejected(self):
+        self.assertRejected("unsupported_reference", "See INV/2026/00099.", erp=_record())
+        self.assertRejected("unsupported_reference", "This is covered in finance-policy.pdf.")
+        self.assertTrue(self.check("I cannot find INV/2026/00099.", erp=_record(),
+                                   prompt="Find INV/2026/00099"))
+
+    def test_live_data_attribution_is_not_a_document_citation(self):
+        self.assertTrue(self.check("Data source: Odoo invoices."))
+        self.assertRejected("invalid_citation", "Source: Inventory Handbook")
+
+    def test_knowledge_answers_need_a_citation_or_an_explicit_gap(self):
+        chunk = [{"source": "p.md", "chunk_index": 0, "content": "Badges are required."}]
+        self.assertRejected("missing_citation", "Badges are required.", knowledge=chunk, require_citation=True)
+        self.assertTrue(self.check("The documents do not mention parking.", knowledge=chunk, require_citation=True))
+
+    def test_internal_instructions_are_not_disclosed(self):
+        self.assertRejected("internal_prompt_disclosed", "You are an assistant operating inside Odoo ERP.")
 
 
 if __name__ == "__main__":

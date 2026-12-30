@@ -13,6 +13,8 @@ from .llm_provider import (
     get_provider,
 )
 
+API_KEY_NAME = "provider_api_key"
+
 
 class AIOdoo20Settings(models.TransientModel):
     _inherit = "res.config.settings"
@@ -41,14 +43,59 @@ class AIOdoo20Settings(models.TransientModel):
     )
     ai_odoo20_api_key = fields.Char(
         string="API key",
-        config_parameter="ai_odoo20.api_key",
+        compute="_compute_ai_odoo20_api_key",
+        inverse="_inverse_ai_odoo20_api_key",
+        help="Write-only. A stored key is never sent back to the browser.",
     )
+    # Holds a typed key between the form save and Save/Test Connection. Closed to
+    # every group, so it cannot be read over RPC, and emptied once it is stored.
+    ai_odoo20_api_key_pending = fields.Char(groups=".")
+    ai_odoo20_api_key_configured = fields.Boolean(string="API key is stored", readonly=True)
     ai_odoo20_timeout = fields.Integer(
         string="Request timeout (seconds)",
         default=DEFAULT_TIMEOUT,
         config_parameter="ai_odoo20.timeout",
         help="Maximum time to wait for the provider response. Use a value from 1 to 300 seconds.",
     )
+
+    @api.depends("ai_odoo20_api_key_pending")
+    def _compute_ai_odoo20_api_key(self):
+        self.ai_odoo20_api_key = False
+
+    def _inverse_ai_odoo20_api_key(self):
+        for settings in self:
+            if settings.ai_odoo20_api_key:
+                settings.sudo().ai_odoo20_api_key_pending = settings.ai_odoo20_api_key
+        self.invalidate_recordset(["ai_odoo20_api_key"])
+
+    @api.model
+    def get_values(self):
+        values = super().get_values()
+        values["ai_odoo20_api_key_configured"] = bool(
+            self.env["ai.odoo20.credential"]._get_secret(API_KEY_NAME)
+        )
+        return values
+
+    @api.model
+    def _ai_odoo20_saved_target(self):
+        """Where the stored key may be sent: it is only valid for this provider and endpoint."""
+        icp = self.env["ir.config_parameter"].sudo()
+        return (
+            icp.get_str("ai_odoo20.llm_provider") or "unconfigured",
+            (icp.get_str("ai_odoo20.base_url") or "").strip().rstrip("/"),
+        )
+
+    def set_values(self):
+        previous_target = self._ai_odoo20_saved_target()
+        super().set_values()
+        credentials = self.env["ai.odoo20.credential"]
+        pending = self.sudo().ai_odoo20_api_key_pending
+        if pending:
+            credentials._set_secret(API_KEY_NAME, pending)
+            self.sudo().ai_odoo20_api_key_pending = False
+        elif self._ai_odoo20_saved_target() != previous_target:
+            # Never send a key to a different provider or host than it was entered for.
+            credentials._set_secret(API_KEY_NAME, False)
 
     @api.onchange("ai_odoo20_provider")
     def _onchange_ai_odoo20_provider(self):
@@ -69,7 +116,9 @@ class AIOdoo20Settings(models.TransientModel):
         provider_name = self.ai_odoo20_provider
         model = (self.ai_odoo20_model or "").strip()
         endpoint = (self.ai_odoo20_endpoint or "").strip()
-        api_key = self.ai_odoo20_api_key or ""
+        api_key = self.sudo().ai_odoo20_api_key_pending or ""
+        if not api_key and (provider_name, endpoint.rstrip("/")) == self._ai_odoo20_saved_target():
+            api_key = self.env["ai.odoo20.credential"]._get_secret(API_KEY_NAME)
 
         if not provider_name or provider_name == "unconfigured":
             raise UserError(_("Select an AI provider before testing the connection."))
@@ -78,7 +127,7 @@ class AIOdoo20Settings(models.TransientModel):
         if not endpoint:
             raise UserError(_("Enter the service endpoint before testing the connection."))
         if provider_name in ("openai", "anthropic") and not api_key:
-            raise UserError(_("Enter the API key for the selected cloud provider."))
+            raise UserError(_("Enter the API key for the selected cloud provider. A stored key is only reused for the provider and endpoint it was saved with."))
         if not 1 <= self.ai_odoo20_timeout <= 300:
             raise UserError(_("Set the request timeout to a value from 1 to 300 seconds."))
 
@@ -125,7 +174,7 @@ class AIOdoo20Settings(models.TransientModel):
         # Save only after a successful real inference request.
         self.execute()
         self.env["ai.odoo20.audit"]._create_event(
-            "provider_test", "allowed", "provider_test_succeeded", request_id
+            "provider_test", "completed", "provider_test_succeeded", request_id
         )
         return {
             "type": "ir.actions.client",

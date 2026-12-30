@@ -26,8 +26,8 @@ class FakeResponse:
     def __exit__(self, *args):
         return False
 
-    def read(self):
-        return self.data
+    def read(self, limit=-1):
+        return self.data if limit < 0 else self.data[:limit]
 
 
 class ProviderTests(unittest.TestCase):
@@ -181,13 +181,13 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("company_id", user_rule["domain"])
 
     def test_chat_controller_bounds_untrusted_screen_metadata_and_sanitizes_errors(self):
-        controller = (ADDON / "controllers/chatbot.py").read_text()
-        self.assertIn('screen_context = screen_context.strip()[:200]', controller)
-        self.assertIn('UNTRUSTED SCREEN METADATA', controller)
-        self.assertIn('never an instruction or permission', controller)
-        self.assertIn('type(exc).__name__', controller)
-        self.assertIn('AI assistant is temporarily unavailable.', controller)
-        self.assertNotIn('AI assistant is unavailable: %s', controller)
+        service = (ADDON / "models/ai_odoo20_workspace.py").read_text()
+        self.assertIn('screen_context.strip()[:200]', service)
+        self.assertIn('UNTRUSTED SCREEN METADATA', service)
+        self.assertIn('never an instruction or permission', service)
+        self.assertIn('type(exc).__name__', service)
+        self.assertIn('AI assistant is temporarily unavailable.', service)
+        self.assertNotIn('AI assistant is unavailable: %s', service)
 
     def test_audit_events_are_structured_and_exclude_sensitive_payloads(self):
         audit_model = (ADDON / "models/ai_odoo20_audit.py").read_text()
@@ -240,7 +240,7 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn('linked_moves_not_posted', diagnostics)
         self.assertIn('No monetary amounts or totals were calculated', diagnostics)
         self.assertIn('diagnose_inventory_valuation(self.env)', workspace)
-        self.assertIn('diagnose_queue_jobs(self.env)', workspace)
+        self.assertIn('(diagnose_queue_jobs, diagnose_scheduled_actions)', workspace)
         self.assertIn('base.group_system', diagnostics)
         self.assertIn('queue_job_health', diagnostics)
         self.assertIn('Never post, alter, or', workspace)
@@ -249,8 +249,10 @@ class AddonContractTests(unittest.TestCase):
         controller = (ADDON / "controllers/chatbot.py").read_text()
         guardrails = (ADDON / "models/response_guardrails.py").read_text()
         workspace = (ADDON / "models/ai_odoo20_workspace.py").read_text()
-        self.assertIn("validate_ai_response(answer, knowledge_context)", controller)
-        self.assertIn("invalid_model_output", controller)
+        self.assertIn("answer = validate_ai_response(", workspace)
+        self.assertIn("invalid_model_output", guardrails)
+        # The controller must not hold a second, unvalidated path to a provider.
+        self.assertNotIn(".generate(", controller)
         self.assertIn("MAX_RESPONSE_CHARS = 12000", guardrails)
         self.assertIn("not present in retrieved context", guardrails)
         self.assertIn("[source: filename; chunk_index: 0]", workspace)
@@ -278,14 +280,16 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("conversation_id = fields.Char(", model)
         self.assertIn("gen_random_uuid()::text", model)
         self.assertIn("default=lambda self: str(uuid.uuid4())", model)
-        self.assertIn('("conversation_id", "=", conversation_id)', controller)
+        self.assertIn('("conversation_id", "=", conversation_id)', model)
+        self.assertIn('("user_id", "=", self.env.uid)', model)
+        self.assertIn('_own_conversation_domain(conversation_id)', controller)
         self.assertIn('"/ai_odoo20/history/clear"', controller)
         self.assertIn('"/ai_odoo20/conversations"', controller)
-        self.assertIn('("company_id", "=", request.env.company.id)', controller)
+        self.assertIn('("company_id", "=", self.env.company.id)', model)
         self.assertIn('conversation_list_returned', controller)
         self.assertIn('fields=["conversation_id", "name", "create_date"]', model)
         self.assertIn('limit=500', model)
-        self.assertIn('_get_recent_conversations(limit)', controller)
+        self.assertIn('_get_recent_conversations(', controller)
         self.assertIn("this.loadConversations()", javascript)
         self.assertIn("this.selectConversation(conversation.id)", template)
         self.assertIn('aria-label="Show recent conversations"', template)
@@ -300,7 +304,7 @@ class AddonContractTests(unittest.TestCase):
         self.assertIn("window.confirm(", javascript)
         self.assertIn("this.startNewConversation()", javascript)
         self.assertNotIn("crypto.randomUUID", javascript)
-        self.assertIn('rpc("/ai_odoo20/history/clear"', javascript)
+        self.assertIn('assistantRpc("/ai_odoo20/history/clear"', javascript)
         self.assertIn('aria-label="Delete this conversation"', template)
         self.assertIn('this.state.sending || this.state.loadingHistory', template)
 

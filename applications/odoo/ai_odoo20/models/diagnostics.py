@@ -101,6 +101,44 @@ def diagnose_queue_jobs(env, limit=30, stuck_after_hours=1):
         "limitations": limitations,
     }
 
+
+def diagnose_scheduled_actions(env, limit=30, overdue_after_hours=24):
+    """Find Odoo scheduled actions that keep failing or have not run when due."""
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 50:
+        raise ValueError("Scheduled-action diagnostic limit must be between 1 and 50")
+    result = {"status": "restricted", "diagnostic": "scheduled_action_health", "items": []}
+    if not env.user.has_group("base.group_system"):
+        return {**result, "limitations": [
+            "Scheduled-action diagnostics require the system administrator role."]}
+    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=overdue_after_hours)
+    try:
+        crons = env["ir.cron"].search_read(
+            [("active", "=", True), "|", ("failure_count", ">", 0), ("nextcall", "<", cutoff)],
+            fields=["cron_name", "failure_count", "first_failure_date", "nextcall"],
+            limit=limit + 1, order="failure_count desc, nextcall asc, id asc",
+        )
+    except Exception:
+        return {**result, "limitations": ["The current user could not read scheduled actions."]}
+    truncated = len(crons) > limit
+    items = [{
+        "name": (cron["cron_name"] or "")[:120],
+        "consecutive_failures": cron["failure_count"],
+        "failing_since": str(cron["first_failure_date"]) if cron["first_failure_date"] else None,
+        "next_run": str(cron["nextcall"]),
+        "review_reason": "failing" if cron["failure_count"] else "overdue_by_more_than_%s_hours" % overdue_after_hours,
+    } for cron in crons[:limit]]
+    limitations = [
+        "Scheduled actions are database-wide, not company-scoped. Findings are review candidates; "
+        "nothing was run, retried or changed.",
+    ]
+    if truncated:
+        limitations.append("Only the first %s findings are listed." % limit)
+    return {
+        **result, "status": "review" if items else "clear", "items": items,
+        "sample_truncated": truncated, "limitations": limitations,
+    }
+
+
 def diagnose_inventory_valuation(env, limit=30):
     """Find Odoo 20 move-based valuation entries that may need accounting review."""
     if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 50:

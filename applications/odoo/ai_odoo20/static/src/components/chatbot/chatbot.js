@@ -3,8 +3,14 @@
 import { Component, onPatched, proxy, signal } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { rpc } from "@web/core/network/rpc";
+import { user } from "@web/core/user";
 
 let nextMessageId = 1;
+
+/** Call an assistant route for the companies selected in Odoo's company switcher. */
+function assistantRpc(route, params) {
+    return rpc(route, { ...params, allowed_company_ids: user.context.allowed_company_ids });
+}
 
 export class AIOdoo20Chatbot extends Component {
     static template = "ai_odoo20.Chatbot";
@@ -45,7 +51,10 @@ export class AIOdoo20Chatbot extends Component {
 
     async loadConversations() {
         try {
-            const result = await rpc("/ai_odoo20/conversations", { limit: 20 });
+            const result = await assistantRpc("/ai_odoo20/conversations", { limit: 20 });
+            if (result.error) {
+                throw new Error("Recent conversations are unavailable");
+            }
             this.state.conversations = Array.isArray(result.conversations)
                 ? result.conversations
                 : [];
@@ -67,7 +76,7 @@ export class AIOdoo20Chatbot extends Component {
         this.state.conversationId = conversationId;
         this.state.messages = [];
         try {
-            const result = await rpc("/ai_odoo20/history", {
+            const result = await assistantRpc("/ai_odoo20/history", {
                 limit: 20,
                 conversation_id: conversationId,
             });
@@ -105,7 +114,7 @@ export class AIOdoo20Chatbot extends Component {
 
     async loadHistory() {
         try {
-            const result = await rpc("/ai_odoo20/history", { limit: 20 });
+            const result = await assistantRpc("/ai_odoo20/history", { limit: 20 });
             if (result.error) {
                 throw new Error("Conversation history is unavailable");
             }
@@ -159,10 +168,10 @@ export class AIOdoo20Chatbot extends Component {
         }
         if (conversationId) {
             try {
-                const result = await rpc("/ai_odoo20/history/clear", {
+                const result = await assistantRpc("/ai_odoo20/history/clear", {
                     conversation_id: conversationId,
                 });
-                if (!result || result.deleted < 1) {
+                if (!result || !(result.deleted >= 1)) {
                     this.state.messages.push({
                         id: nextMessageId++,
                         role: "assistant",
@@ -217,7 +226,7 @@ export class AIOdoo20Chatbot extends Component {
         this.state.sending = true;
 
         try {
-            const result = await rpc("/ai_odoo20/chat", {
+            const result = await assistantRpc("/ai_odoo20/chat", {
                 prompt,
                 screen_context: document.title || "",
                 conversation_id: this.state.conversationId,
@@ -229,6 +238,7 @@ export class AIOdoo20Chatbot extends Component {
                 id: nextMessageId++,
                 role: "assistant",
                 content: result.answer || result.error || "The assistant returned an empty response.",
+                sources: Array.isArray(result.sources) ? result.sources : [],
             });
             if (result.answer) {
                 this.loadConversations();

@@ -1,11 +1,11 @@
 from odoo.tests import TransactionCase, tagged
 
-from ..controllers.chatbot import (
-    _GREETING_RE,
-    _is_knowledge_question,
-    _is_latest_reporting_date_question,
-    _is_payroll_question,
-    _is_trial_balance_stock_comparison,
+from ..models.assistant_policy import (
+    GREETING_RE as _GREETING_RE,
+    is_knowledge_question as _is_knowledge_question,
+    is_latest_reporting_date_question as _is_latest_reporting_date_question,
+    is_payroll_question as _is_payroll_question,
+    is_trial_balance_stock_comparison as _is_trial_balance_stock_comparison,
 )
 
 

@@ -42,6 +42,7 @@ class AIOdoo20Audit(models.Model):
             ("history_read", "History Read"),
             ("conversation_delete", "Conversation Delete"),
             ("provider_test", "Provider Connection Test"),
+            ("generate_response", "Workspace Generate Response"),
         ],
         required=True,
         readonly=True,
@@ -50,6 +51,8 @@ class AIOdoo20Audit(models.Model):
     decision = fields.Selection(
         [
             ("allowed", "Allowed"),
+            ("completed", "Completed"),
+            ("refused", "Refused"),
             ("denied", "Denied"),
             ("error", "Error"),
         ],
@@ -60,15 +63,19 @@ class AIOdoo20Audit(models.Model):
     reason_code = fields.Char(required=True, readonly=True, index=True)
     request_id = fields.Char(required=True, readonly=True, index=True)
     conversation_id = fields.Char(readonly=True, index=True)
+    prompt_version = fields.Char(readonly=True, help="Version of the assistant instructions in use.")
+    provider = fields.Char(readonly=True, help="Provider type only; never the endpoint or credential.")
+    duration_ms = fields.Integer(string="Duration (ms)", readonly=True, aggregator="avg")
 
     @api.model
-    def _create_event(self, action, decision, reason_code, request_id, conversation_id=None):
+    def _create_event(self, action, decision, reason_code, request_id, conversation_id=None,
+                      prompt_version=None, provider=None, duration_ms=0):
         """Create an immutable event as the caller; never accept caller-supplied identity."""
         if not self.env.user.has_group("base.group_user"):
             raise AccessError(_("Only authenticated internal users can generate AI audit events."))
-        if action not in {"chat", "history_read", "conversation_delete", "provider_test"}:
+        if action not in dict(self._fields["action"].selection):
             raise ValidationError(_("Unsupported AI audit action."))
-        if decision not in {"allowed", "denied", "error"}:
+        if decision not in dict(self._fields["decision"].selection):
             raise ValidationError(_("Unsupported AI audit decision."))
         if not isinstance(reason_code, str) or not reason_code or len(reason_code) > 80:
             raise ValidationError(_("Invalid AI audit reason code."))
@@ -87,4 +94,7 @@ class AIOdoo20Audit(models.Model):
             "reason_code": reason_code,
             "request_id": request_id,
             "conversation_id": conversation_id,
+            "prompt_version": prompt_version,
+            "provider": provider,
+            "duration_ms": duration_ms,
         })

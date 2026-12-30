@@ -104,6 +104,12 @@
                         <div t-att-class="'o_ai_odoo20_message o_ai_odoo20_message_' + message.role">
                             <div class="o_ai_odoo20_message_bubble">
                                 <t t-out="message.content"/>
+                                <small t-if="message.sources and message.sources.length" class="o_ai_odoo20_message_sources">
+                                    Documents searched:
+                                    <t t-foreach="message.sources" t-as="item" t-key="item_index">
+                                        <t t-out="item.source"/> (part <t t-out="item.chunk_index"/>)<t t-if="!item_last">, </t>
+                                    </t>
+                                </small>
                             </div>
                         </div>
                     </t>

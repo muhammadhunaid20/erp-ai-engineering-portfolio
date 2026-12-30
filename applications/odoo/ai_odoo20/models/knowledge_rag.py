@@ -1,11 +1,18 @@
 """Odoo-side retrieval from the shared pgvector knowledge index."""
+import http.client
 import json
 import logging
 import math
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 
+from .llm_provider import read_bounded
+
 _logger = logging.getLogger(__name__)
+
+# Must match VECTOR(768) in the shared knowledge migration. Changing the embedding
+# model or dimension requires the documented re-embedding procedure.
+EMBEDDING_DIMENSIONS = 768
 
 
 class KnowledgeRAGError(Exception):
@@ -16,7 +23,7 @@ def search_knowledge(env, query, limit=4):
     """Search shared and current-company knowledge using Odoo's DB transaction."""
     if not isinstance(query, str) or not query.strip() or len(query) > 4000:
         raise KnowledgeRAGError("Knowledge query must contain 1-4000 characters.")
-    if not isinstance(limit, int) or not 1 <= limit <= 10:
+    if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 10:
         raise KnowledgeRAGError("Knowledge result limit is invalid.")
     params = env["ir.config_parameter"].sudo()
     ollama_url = (
@@ -42,8 +49,8 @@ def search_knowledge(env, query, limit=4):
 
     try:
         with urlopen(req, timeout=45) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except (URLError, TimeoutError, ValueError, OSError) as exc:
+            result = json.loads(read_bounded(response).decode("utf-8"))
+    except (URLError, TimeoutError, ValueError, OSError, http.client.HTTPException, RecursionError) as exc:
         raise KnowledgeRAGError("Knowledge embedding service is unavailable.") from exc
 
     if not isinstance(result, dict):
@@ -52,7 +59,7 @@ def search_knowledge(env, query, limit=4):
     if not isinstance(vectors, list) or len(vectors) != 1:
         raise KnowledgeRAGError("Knowledge embedding response is invalid.")
     values = vectors[0]
-    if not isinstance(values, list) or len(values) != 768:
+    if not isinstance(values, list) or len(values) != EMBEDDING_DIMENSIONS:
         raise KnowledgeRAGError("Knowledge embedding dimensions are invalid.")
     try:
         numeric_values = [float(value) for value in values]
