@@ -132,6 +132,32 @@ class TestAIWorkspaceAccess(TransactionCase):
         self.assertTrue(self.user_admin.has_group("base.group_system"))
         self.assertFalse(self.user_a.has_group("base.group_system"))
 
+
+    def test_provider_api_key_is_write_only_in_settings_defaults(self):
+        parameters = self.env["ir.config_parameter"].sudo()
+        parameters.set_param("ai_odoo20.api_key", "DO_NOT_RETURN_THIS_SECRET")
+        settings_model = self.env["res.config.settings"]
+        defaults = settings_model.with_user(self.user_admin).default_get([
+            "ai_odoo20_api_key",
+            "ai_odoo20_api_key_configured",
+        ])
+        self.assertNotIn("ai_odoo20_api_key", defaults)
+        self.assertTrue(defaults.get("ai_odoo20_api_key_configured"))
+
+    def test_provider_api_key_is_saved_only_from_nonempty_write_only_input(self):
+        parameters = self.env["ir.config_parameter"].sudo()
+        parameters.set_param("ai_odoo20.api_key", "EXISTING_SECRET")
+        settings = self.env["res.config.settings"].with_user(self.user_admin).create({
+            "ai_odoo20_api_key": False,
+        })
+        settings.set_values()
+        self.assertEqual(parameters.get_str("ai_odoo20.api_key"), "EXISTING_SECRET")
+        replacement = self.env["res.config.settings"].with_user(self.user_admin).create({
+            "ai_odoo20_api_key": "NEW_SECRET_VALUE",
+        })
+        replacement.set_values()
+        self.assertEqual(parameters.get_str("ai_odoo20.api_key"), "NEW_SECRET_VALUE")
+
     def test_provider_setup_action_rejects_non_administrators(self):
         # Create as the test administrator, then invoke the action as a normal user
         # so the explicit method-level group check is exercised.
