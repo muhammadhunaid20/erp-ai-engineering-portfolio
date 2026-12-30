@@ -120,15 +120,14 @@ class TestAIWorkspaceAccess(TransactionCase):
         with self.assertRaises(UserError):
             workspace._get_llm_provider()
 
-    def test_system_administrator_role_can_manage_other_users_workspaces(self):
+    def test_system_administrator_cannot_read_another_users_private_workspace(self):
         private_record = self.env["ai.odoo20.workspace"].with_user(self.user_a).create({
             "name": "Owner-only prompt",
-            "prompt": "Private to the owner unless administrator",
+            "prompt": "Private to the owner",
         })
-        admin_rows = self.env["ai.odoo20.workspace"].with_user(self.user_admin).search(
-            [("id", "=", private_record.id)]
-        )
-        self.assertEqual(admin_rows, private_record)
+        admin_model = self.env["ai.odoo20.workspace"].with_user(self.user_admin)
+        admin_rows = admin_model.search([("id", "=", private_record.id)])
+        self.assertFalse(admin_rows)
         self.assertTrue(self.user_admin.has_group("base.group_system"))
         self.assertFalse(self.user_a.has_group("base.group_system"))
 
