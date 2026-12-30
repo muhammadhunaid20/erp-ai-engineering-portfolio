@@ -4,13 +4,13 @@
 
 - Scope: AI Odoo 20 Community and only the shared AI services required by this adapter.
 - Current PR: [#18 — Milestone 1 completion](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), base branch `develop`.
-- Latest CI-verified implementation revision: `4c448e45c82dcf35e1d79f2e7949e3b022452e03`.
+- Latest CI-verified branch revision: `3754bd17a9d255f23c5bf5af990110ed1c66f29e`.
 - Addon version: `20.0.1.12.0`.
 - Explicit exclusions: AI Odoo 19, AI ERPNext 15, AI ERPNext 16, full financial reconciliation, and unverified Odoo Enterprise-specific behavior.
 
 ## Automated verification — passed
 
-The latest fully verified revision passed [GitHub Actions run #52617013423](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52617013423). All five jobs passed:
+The latest fully verified branch revision passed [GitHub Actions run #52691070149](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52691070149). All five jobs passed:
 
 - Python 3.10, 3.11, and 3.12 Milestone 1 test matrices.
 - Odoo 20 disposable runtime validation.
@@ -44,7 +44,7 @@ The repository owner ran `deployment/provision-odoo-runtime-role.sh` successfull
 - Odoo restarted and the script reported successful connection using the restricted runtime login.
 - A subsequent local check reported Odoo login endpoint HTTP 303, database service healthy, Odoo web service running, addon state `installed` at `20.0.1.12.0`, and both Ollama models present.
 
-The local browser harness and live evaluation runner have **not** yet been run against this target database. On 2026-12-30, the operator created the dedicated Python environment at `~/.venvs/odoo20-browser`, installed Playwright 1.66.1, installed the missing `libatomic1` runtime dependency, and verified Chromium 1260 is present in the Playwright browser cache. This confirms browser tooling is ready, not that the target browser test has passed. The target browser check remains pending the non-admin run; the disposable CI browser check above did pass.
+On 2026-12-30, the operator ran `scripts/test_odoo20_browser.py` against this target database using a non-admin internal Odoo login. The command reported `PASS: AI Odoo 20 floating assistant browser smoke checks completed.` It verified the `/web` backend, assistant launcher, dialog, composer focus, conversation log, recent-conversations panel, Escape behavior, focus restoration, and mobile dialog bounds at 375px. The run did not send a chat message or mutate ERP records. The operator also confirmed that the database-specific login URL `http://localhost:8069/web/login?db=odoo20_ai_test` opens the intended database in an incognito session. This is target-instance browser acceptance evidence for the tested user and current deployment, not a broad production compatibility claim.
 
 The bootstrap PostgreSQL `odoo` account remains a privileged administrative account by design; it is not the Odoo web runtime login. Do not use it as the application runtime identity.
 
@@ -69,7 +69,7 @@ The bootstrap PostgreSQL `odoo` account remains a privileged administrative acco
 ## Remaining acceptance evidence — not yet verified
 
 1. **Live evaluation dataset:** seed the documented synthetic fixtures in a dedicated disposable Odoo 20 evaluation database, then run the complete JSONL dataset against the live Ollama provider. Review the report and answer quality. The runner is implemented but a live report has not been produced.
-2. **Target browser acceptance:** Playwright 1.66.1 and Chromium 1260 are now installed in the target WSL environment. Run `scripts/test_odoo20_browser.py` against the WSL deployment using a non-admin internal Odoo user. CI's disposable browser acceptance passed, but the target instance has not yet been tested.
+2. **Target browser acceptance:** passed on 2026-12-30 using `scripts/test_odoo20_browser.py` and a non-admin internal Odoo user against `odoo20_ai_test`; desktop and 375px mobile checks passed without sending a chat message or mutating ERP records. This evidence applies to the tested user and deployment.
 3. **Live multi-user/company acceptance:** CI tests cover two ordinary users, an administrator, and two companies. A separate acceptance pass with representative target-instance users and company memberships is still required.
 4. **Cloud-provider live acceptance:** Ollama inference and embeddings were verified in the target environment. Live positive/negative/timeout acceptance against OpenAI and Anthropic endpoints has not been performed; do not configure paid cloud endpoints without explicit approval.
 5. **Complete financial reconciliation:** not implemented in this milestone. Bounded ORM samples are not sufficient to calculate or claim complete Trial Balance versus Stock Balance/Inventory Valuation totals.
@@ -87,6 +87,6 @@ The bootstrap PostgreSQL `odoo` account remains a privileged administrative acco
 
 ## Release status
 
-Automated CI is green on `4c448e45c82dcf35e1d79f2e7949e3b022452e03` (run #52617013423), including the Python 3.10/3.11/3.12 validation matrix, disposable Odoo 20 runtime validation, and deployment/shared MCP validation. Do not infer target-instance browser or live RAG acceptance from CI; those remain separate gates. The target WSL deployment has passed backup-first runtime-role provisioning, restricted-login upgrade, live Ollama inference, and 768-dimensional embedding checks.
+Automated CI is green on `3754bd17a9d255f23c5bf5af990110ed1c66f29e` (run #52691070149), including the Python 3.10/3.11/3.12 validation matrix, disposable Odoo 20 runtime validation, and deployment/shared MCP validation. Target-instance browser acceptance also passed separately on 2026-12-30. Do not infer live RAG or target multi-user/company acceptance from CI or the browser smoke test; those remain separate gates. The target WSL deployment has passed backup-first runtime-role provisioning, restricted-login upgrade, live Ollama inference, and 768-dimensional embedding checks.
 
-Milestone 1 is **not yet fully accepted or ready to merge**. The live evaluation report, target-instance browser run, and target-instance multi-user/company acceptance remain outstanding. OpenAI/Anthropic live endpoint acceptance is also outstanding if those providers remain release-supported. PR #18 remains a draft and has not been merged into `develop` or `main`.
+Milestone 1 is **not yet fully accepted or ready to merge**. The live evaluation report and target-instance multi-user/company acceptance remain outstanding. OpenAI/Anthropic live endpoint acceptance is also outstanding if those providers remain release-supported. PR #18 remains a draft and has not been merged into `develop` or `main`.
