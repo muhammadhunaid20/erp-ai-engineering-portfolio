@@ -17,7 +17,7 @@ class MCPBoundaryTests(unittest.TestCase):
         source = (ROOT / "ai-platform/mcp/knowledge.py").read_text()
         self.assertIn("WHERE project_key=%s", source)
         self.assertIn("company_id IS NULL AND shared_approved IS TRUE", source)
-        self.assertIn("company_id = %s AND %s IS NOT NULL", source)
+        self.assertIn("company_id = %s AND %s::bigint IS NOT NULL", source)
         self.assertIn("limit must be an integer between 1 and 20", source)
 
     def test_audit_schema_and_smoke_dataset_exist(self):

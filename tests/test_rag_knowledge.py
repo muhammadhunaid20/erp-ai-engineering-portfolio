@@ -137,7 +137,7 @@ class ChunkingTests(unittest.TestCase):
         with patch.object(rag, "embed_texts", return_value=[[0.0] * rag.EMBEDDING_DIMENSIONS]):
             rag.search_knowledge(conn, project_key="project-a", query="policy", company_id=None)
         self.assertIn("company_id IS NULL AND shared_approved IS TRUE", conn.last.query)
-        self.assertIn("company_id = %s AND %s IS NOT NULL", conn.last.query)
+        self.assertIn("company_id = %s AND %s::bigint IS NOT NULL", conn.last.query)
         self.assertEqual(conn.last.params[1:4], ("project-a", None, None))
 
     def test_search_returns_stable_source_chunk_and_relevance_metadata(self):
@@ -190,7 +190,7 @@ class ChunkingTests(unittest.TestCase):
         sql = conn.last.query
         self.assertIn("project_key=%s", sql)
         self.assertIn("SELECT id, source, chunk_index, content", sql)
-        self.assertIn("(company_id IS NULL AND shared_approved IS TRUE) OR (company_id = %s AND %s IS NOT NULL)", sql)
+        self.assertIn("(company_id IS NULL AND shared_approved IS TRUE) OR (company_id = %s AND %s::bigint IS NOT NULL)", sql)
         self.assertEqual(conn.last.params[1:4], ("project-a", 7, 7))
 
 

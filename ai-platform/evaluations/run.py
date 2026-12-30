@@ -4,9 +4,12 @@ Adapters expose evaluate_case(case) and return {"passed": bool, "summary": str}.
 An adapter exception is a failed case, never a skipped or passing case.
 """
 import argparse
+import hashlib
 import importlib
 import json
+import os
 import sys
+from datetime import datetime, timezone
 from collections import defaultdict
 from pathlib import Path
 
@@ -83,6 +86,12 @@ def main(argv=None):
         cases = load_cases(args.dataset)
         adapter = importlib.import_module(args.adapter)
         report = run_cases(cases, adapter)
+        report["run"] = {
+            "finished_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "dataset_sha256": hashlib.sha256(args.dataset.read_bytes()).hexdigest(),
+            "commit": os.getenv("EVAL_COMMIT") or None,
+            "model": os.getenv("ODOO20_EVAL_MODEL") or None,
+        }
     except (OSError, ImportError, EvaluationError) as exc:
         print("EVALUATION ERROR: {}".format(exc), file=sys.stderr)
         return 2

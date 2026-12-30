@@ -51,3 +51,7 @@ Thumbs.db
 *.swp
 *.swo
 infrastructure/templates/odoo/.env
+
+# Evaluation and chat results can contain ERP data
+odoo20-chat-results*.jsonl
+*eval-report*.json

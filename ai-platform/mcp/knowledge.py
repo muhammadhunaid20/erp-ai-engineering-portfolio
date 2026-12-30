@@ -130,7 +130,7 @@ def search_knowledge(conn, *, project_key: str, query: str,
                       1 - (embedding <=> %s::vector) AS similarity
                FROM ai_knowledge_chunks
                WHERE project_key=%s
-                 AND ((company_id IS NULL AND shared_approved IS TRUE) OR (company_id = %s AND %s IS NOT NULL))
+                 AND ((company_id IS NULL AND shared_approved IS TRUE) OR (company_id = %s AND %s::bigint IS NOT NULL))
                ORDER BY embedding <=> %s::vector
                LIMIT %s""",
             (vector, project_key, company_id, company_id, vector, limit),

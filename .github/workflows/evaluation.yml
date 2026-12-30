@@ -1,0 +1,39 @@
+name: Live evaluation
+
+# Real model, disposable Odoo and synthetic data. Separate from CI because it downloads
+# about 1.3 GB of models and its result depends on the model, not only on the code.
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop, main, 'feature/**']
+    paths:
+      - ai-platform/**
+      - applications/odoo/ai_odoo20/**
+      - deployment/tests/**
+      - scripts/run_odoo20_evaluation.sh
+      - .github/workflows/evaluation.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: evaluation-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  odoo20-live-evaluation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start the shared Ollama service and download models
+        run: bash deployment/start-ai-services.sh
+      - name: Run the evaluation suite
+        run: bash scripts/run_odoo20_evaluation.sh odoo20-eval-report.json
+      - name: Keep the synthetic-data report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: odoo20-eval-report
+          path: odoo20-eval-report.json
+          if-no-files-found: ignore

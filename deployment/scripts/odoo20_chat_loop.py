@@ -139,6 +139,7 @@ def main():
             try:
                 status, answer, elapsed = client.chat(prompt)
                 verdict, warnings = evaluate(name, answer, elapsed)
+                failures += verdict != "PASS"
                 record = {
                     "timestamp_utc": started, "case": name, "verdict": verdict,
                     "http_status": status, "elapsed_seconds": elapsed,
@@ -158,7 +159,7 @@ def main():
             stream.write(json.dumps(record, ensure_ascii=False) + "\n")
             stream.flush()
     print("\nResults appended to %s (keep this file out of Git)." % OUT)
-    print("Transport failures:", failures)
+    print("Failed cases:", failures)
     return 1 if failures else 0
 
 

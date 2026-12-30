@@ -1,0 +1,21 @@
+# Overlay for odoo-runtime.compose.yaml: lets the disposable Odoo and the fixture
+# seeder reach the existing shared Ollama service. It starts no model server.
+services:
+  odoo-web:
+    networks:
+      default:
+      ai_shared:
+  mcp-test:
+    environment:
+      AI_EVAL_DISPOSABLE: ${AI_EVAL_DISPOSABLE:-}
+      EVAL_PRIVATE_COMPANY_ID: ${EVAL_PRIVATE_COMPANY_ID:-0}
+    volumes:
+      - ../../ai-platform/evaluations/fixtures/seed_knowledge.py:/opt/seed_knowledge.py:ro
+    networks:
+      default:
+      ai_shared:
+
+networks:
+  ai_shared:
+    external: true
+    name: ${AI_SHARED_NETWORK:-ai_shared}

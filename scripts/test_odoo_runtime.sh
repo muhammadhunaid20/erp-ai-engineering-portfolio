@@ -43,7 +43,7 @@ run_odoo_cli() {
   compose run --rm --no-deps -T odoo-test odoo "$@"
 }
 cleanup() {
-  compose down --volumes --remove-orphans >/dev/null 2>&1 || true
+  compose down --volumes --remove-orphans --rmi local >/dev/null 2>&1 || true
   if [[ -n "$PREVIOUS_ADDON_ROOT" ]]; then
     rm -rf "$PREVIOUS_ADDON_ROOT"
   fi
