@@ -32,7 +32,7 @@ def _is_knowledge_question(prompt):
         if " " in term:
             if term in normalized:
                 return True
-        elif re.search(r"\\b{}\\b".format(re.escape(term)), normalized):
+        elif re.search(r"\b{}\b".format(re.escape(term)), normalized):
             return True
     return False
 
