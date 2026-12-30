@@ -1,5 +1,7 @@
 # Milestone 1 — AI Odoo 20 audit report
 
+> Snapshot of commit `42b29aa`, before the fixes. Current status is in [PROGRESS.md](PROGRESS.md).
+
 - **Audit date:** 2026-12-30
 - **Branch / commit:** `feature/milestone-1-completion` @ `42b29aa106c4c35d010d66c39eacac6629cb2c11`; clean tree, in sync with origin
 - **PR:** [#18](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), draft, base `develop` (375 commits ahead, 0 behind)
