@@ -6,6 +6,7 @@ transactional facts must be fetched from the ERP through permission-checked tool
 from __future__ import annotations
 
 import hashlib
+import http.client
 import math
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ CHUNK_OVERLAP = int(os.getenv("RAG_CHUNK_OVERLAP", "150"))
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "nomic-embed-text")
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://ollama:11434")
 EMBEDDING_DIMENSIONS = int(os.getenv("EMBEDDING_DIMENSIONS", "768"))
+MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 
 
 def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
@@ -53,8 +55,11 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
                       headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urlopen(request, timeout=45) as response:
-            result = json.loads(response.read().decode())
-    except (URLError, TimeoutError, ValueError, OSError) as exc:
+            body = response.read(MAX_RESPONSE_BYTES + 1)
+            if len(body) > MAX_RESPONSE_BYTES:
+                raise ValueError("The response is too large")
+            result = json.loads(body.decode())
+    except (URLError, TimeoutError, ValueError, OSError, http.client.HTTPException, RecursionError) as exc:
         raise RuntimeError("Embedding provider is unavailable or returned invalid JSON") from exc
     if not isinstance(result, dict):
         raise RuntimeError("Embedding provider returned an invalid response")
@@ -77,8 +82,11 @@ def embed_texts(texts: list[str]) -> list[list[float]]:
 
 def ingest_text(conn, *, project_key: str, source: str, content: str,
                 company_id: int | None = None, metadata: dict | None = None,
-                shared_approved: bool = False) -> int:
-    """Chunk, embed and upsert one text document; caller supplies a scoped DB connection."""
+                shared_approved: bool = False, commit: bool = True) -> int:
+    """Chunk, embed and upsert one text document; caller supplies a scoped DB connection.
+
+    With ``commit=False`` the caller commits, for example together with an audit event.
+    """
     if not project_key or not source or not content.strip():
         raise ValueError("project_key, source and non-empty content are required")
     chunks = chunk_text(content)
@@ -98,7 +106,8 @@ def ingest_text(conn, *, project_key: str, source: str, content: str,
                 (project_key, company_id, bool(shared_approved) if company_id is None else False,
                  source, chunk, _vector_literal(vector), json.dumps(metadata or {}), digest, index),
             )
-    conn.commit()
+    if commit:
+        conn.commit()
     return len(chunks)
 
 

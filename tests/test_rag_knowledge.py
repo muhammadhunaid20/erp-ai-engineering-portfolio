@@ -1,4 +1,6 @@
+import http.client
 import importlib.util
+import json
 from pathlib import Path
 import sys
 import unittest
@@ -17,7 +19,7 @@ class ChunkingTests(unittest.TestCase):
             def __init__(self, payload): self.payload = payload
             def __enter__(self): return self
             def __exit__(self, *args): return False
-            def read(self): return self.payload
+            def read(self, size=-1): return self.payload if size < 0 else self.payload[:size]
 
         cases = [
             b"[]",
@@ -29,6 +31,24 @@ class ChunkingTests(unittest.TestCase):
         for payload in cases:
             with self.subTest(payload=payload[:20]), patch.object(
                 rag, "urlopen", return_value=Response(payload)
+            ), self.assertRaises(RuntimeError):
+                rag.embed_texts(["policy"])
+
+    def test_truncated_and_oversized_embedding_bodies_are_rejected(self):
+        class Response:
+            def __init__(self, body): self.body = body
+            def __enter__(self): return self
+            def __exit__(self, *args): return False
+            def read(self, size=-1):
+                if isinstance(self.body, Exception):
+                    raise self.body
+                return self.body if size < 0 else self.body[:size]
+
+        valid = json.dumps({"embeddings": [[0.1] * rag.EMBEDDING_DIMENSIONS]}).encode()
+        for body in (http.client.IncompleteRead(b"{"), valid + b" " * rag.MAX_RESPONSE_BYTES,
+                     b"[" * 100000):
+            with self.subTest(body=repr(body)[:20]), patch.object(
+                rag, "urlopen", return_value=Response(body)
             ), self.assertRaises(RuntimeError):
                 rag.embed_texts(["policy"])
 
