@@ -129,13 +129,17 @@ def check_focus_is_kept(page):
     """A view that finishes loading late must not take the keyboard from a user who just opened
     the assistant, but a user can still leave the assistant by clicking elsewhere."""
     composer = page.get_by_role("textbox", name="Message the AI assistant")
-    page.evaluate("""() => {
+    # Checked in the same task: a key pressed before the focus returns would go to the other view.
+    kept = page.evaluate("""() => {
         const field = document.createElement("input");
         field.id = "ai_focus_probe";
         field.style.cssText = "position:fixed;top:0;left:0;z-index:99999";
         document.body.append(field);
         field.focus();
+        return document.activeElement.getAttribute("aria-label") === "Message the AI assistant";
     }""")
+    if not kept:
+        raise AssertionError("Another view held the keyboard focus for a moment")
     page.wait_for_timeout(200)
     if not composer.evaluate("(element) => document.activeElement === element"):
         raise AssertionError("Another view took the keyboard focus from the assistant")

@@ -23,6 +23,7 @@ export class AIOdoo20Chatbot extends Component {
         this._assistantWasOpen = false;
         this.launcherRef = signal.ref();
         this.composerRef = signal.ref();
+        this.panelRef = signal.ref();
         onPatched(() => {
             const isOpen = this.state.isOpen;
             if (isOpen && !this._assistantWasOpen) {
@@ -40,8 +41,15 @@ export class AIOdoo20Chatbot extends Component {
                 this._focusGuardUntil = 0;
             }
         };
-        onMounted(() => window.addEventListener("pointerdown", releaseFocus, true));
-        onWillUnmount(() => window.removeEventListener("pointerdown", releaseFocus, true));
+        const keepFocus = (event) => this.onWindowFocusin(event);
+        onMounted(() => {
+            window.addEventListener("pointerdown", releaseFocus, true);
+            window.addEventListener("focusin", keepFocus, true);
+        });
+        onWillUnmount(() => {
+            window.removeEventListener("pointerdown", releaseFocus, true);
+            window.removeEventListener("focusin", keepFocus, true);
+        });
         this.state = proxy({
             isOpen: false,
             sending: false,
@@ -207,19 +215,20 @@ export class AIOdoo20Chatbot extends Component {
 
     /**
      * Odoo views focus their own field when they finish loading. Right after the assistant is
-     * opened that would send the user's question into another form or a Discuss channel.
+     * opened that would send the user's question into another form or a Discuss channel. The
+     * focus is taken back at once: with a timer, a key pressed on a busy page went elsewhere.
      */
-    onFocusout(event) {
-        const field = event.target;
-        const panel = event.currentTarget;
-        if (Date.now() >= this._focusGuardUntil || !event.relatedTarget || panel.contains(event.relatedTarget)) {
+    onWindowFocusin(event) {
+        const panel = this.panelRef();
+        if (!panel) {
             return;
         }
-        setTimeout(() => {
-            if (this.state.isOpen && field.isConnected) {
-                field.focus();
-            }
-        });
+        if (panel.contains(event.target)) {
+            this._panelFocus = event.target;
+        } else if (Date.now() < this._focusGuardUntil) {
+            const field = this._panelFocus?.isConnected ? this._panelFocus : this.composerRef();
+            field?.focus();
+        }
     }
 
     onKeydown(event) {

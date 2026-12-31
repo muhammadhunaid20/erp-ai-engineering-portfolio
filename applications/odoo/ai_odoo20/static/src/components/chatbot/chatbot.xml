@@ -15,7 +15,7 @@
                 <i class="fa fa-comments" aria-hidden="true"/>
             </button>
 
-            <section t-if="this.state.isOpen" id="o_ai_odoo20_chatbot_panel" class="o_ai_odoo20_chatbot_panel" role="dialog" aria-modal="false" aria-label="AI Assistant" t-att-aria-busy="this.state.sending" t-on-keydown="(ev) => this.onKeydown(ev)" t-on-focusout="(ev) => this.onFocusout(ev)">
+            <section t-if="this.state.isOpen" t-ref="this.panelRef" id="o_ai_odoo20_chatbot_panel" class="o_ai_odoo20_chatbot_panel" role="dialog" aria-modal="false" aria-label="AI Assistant" t-att-aria-busy="this.state.sending" t-on-keydown="(ev) => this.onKeydown(ev)">
                 <header class="o_ai_odoo20_chatbot_header">
                     <div class="o_ai_odoo20_chatbot_identity">
                         <span class="o_ai_odoo20_chatbot_avatar">
