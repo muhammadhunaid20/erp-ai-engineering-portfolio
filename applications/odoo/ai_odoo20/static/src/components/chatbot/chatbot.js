@@ -26,6 +26,7 @@ export class AIOdoo20Chatbot extends Component {
         this.panelRef = signal.ref();
         onPatched(() => {
             const isOpen = this.state.isOpen;
+            this._panel = this.panelRef();
             if (isOpen && !this._assistantWasOpen) {
                 this._focusGuardUntil = Date.now() + FOCUS_GUARD_MS;
                 this.composerRef()?.focus();
@@ -217,17 +218,18 @@ export class AIOdoo20Chatbot extends Component {
      * Odoo views focus their own field when they finish loading. Right after the assistant is
      * opened that would send the user's question into another form or a Discuss channel. The
      * focus is taken back at once: with a timer, a key pressed on a busy page went elsewhere.
+     *
+     * This runs inside the view's own reactive effect. It must not read a signal or this.state,
+     * or that effect would run again, and take the focus, whenever the assistant changes.
      */
     onWindowFocusin(event) {
-        const panel = this.panelRef();
-        if (!panel) {
+        if (!this._panel?.isConnected) {
             return;
         }
-        if (panel.contains(event.target)) {
+        if (this._panel.contains(event.target)) {
             this._panelFocus = event.target;
-        } else if (Date.now() < this._focusGuardUntil) {
-            const field = this._panelFocus?.isConnected ? this._panelFocus : this.composerRef();
-            field?.focus();
+        } else if (Date.now() < this._focusGuardUntil && this._panelFocus?.isConnected) {
+            this._panelFocus.focus();
         }
     }
 
