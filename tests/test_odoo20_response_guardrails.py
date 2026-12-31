@@ -109,6 +109,12 @@ class EvidenceTests(unittest.TestCase):
         self.assertRejected("unsupported_figure", "Yes, the total is 777,000.",
                             erp=_record(), prompt="Is the total 777,000?")
 
+    def test_the_number_of_rows_read_is_not_a_quantity(self):
+        for answer in ("The current stock is 1 unit.", "There is 1 piece on hand.", "The balance is 1."):
+            with self.subTest(answer=answer):
+                self.assertRejected("unsupported_figure", answer, erp=_record())
+        self.assertTrue(self.check("I found 1 invoice.", erp=_record()))
+
     def test_plain_text_numbers_are_not_mistaken_for_claims(self):
         for answer in ("1. Open Inventory.\n2. Select a product.", "Odoo 20 was used in 2026.",
                        "Follow step 3 at 10:30."):

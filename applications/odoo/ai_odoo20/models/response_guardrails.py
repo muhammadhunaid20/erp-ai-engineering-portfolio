@@ -71,6 +71,14 @@ _COMMON_WORDS = frozenset(
 )
 # Share of an answer's meaningful words that must occur in the document it cites.
 MIN_GROUNDING = 0.6
+# How many rows were read. Evidence for "I found 3 invoices", never for a quantity.
+_ROW_COUNT_KEYS = frozenset(("records_returned", "sampled_moves", "sampled_jobs"))
+_ROW_COUNTED_RE = re.compile(
+    r"\s*(?:\w+\s+){0,2}?(?:records?|invoices?|bills?|payments?|orders?|quotations?|customers?|vendors?|"
+    r"suppliers?|partners?|products?|moves?|transfers?|deliver(?:y|ies)|receipts?|employees?|staff|leads?|"
+    r"opportunit(?:y|ies)|entries|jobs?)\b",
+    re.IGNORECASE,
+)
 MIN_GROUNDING_WORDS = 3
 
 
@@ -120,10 +128,24 @@ def _is_many2one(value):
     )
 
 
+def _collect_row_counts(value, counts):
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key in _ROW_COUNT_KEYS and isinstance(item, int):
+                counts.add(Decimal(item).normalize())
+            else:
+                _collect_row_counts(item, counts)
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _collect_row_counts(item, counts)
+
+
 def _collect_evidence(value, numbers, texts):
     """Collect figures and text; database identifiers are never evidence for a figure."""
     if isinstance(value, dict):
         for key, item in value.items():
+            if key in _ROW_COUNT_KEYS:
+                continue
             if key != "id" and not str(key).endswith("_id") or _is_many2one(item):
                 _collect_evidence(item, numbers, texts)
     elif _is_many2one(value):
@@ -151,7 +173,7 @@ def _collect_evidence(value, numbers, texts):
                     numbers.add((parsed * _SCALES[match.group("scale").lower()]).normalize())
 
 
-def _check_figures(answer, numbers):
+def _check_figures(answer, numbers, row_counts=frozenset()):
     text = _LIST_MARKER_RE.sub(" ", _DATE_RE.sub(" ", answer))
     for match in _NUMBER_RE.finditer(text):
         raw = match.group("number")
@@ -169,7 +191,8 @@ def _check_figures(answer, numbers):
             or _COUNTED_RE.match(text, match.end())
             or (not is_plain_year and _LABELLED_RE.search(text[max(0, match.start() - 60):match.start()]))
         )
-        if is_claim and value not in numbers:
+        is_row_count = value in row_counts and _ROW_COUNTED_RE.match(text, match.end())
+        if is_claim and value not in numbers and not is_row_count:
             raise AIResponseValidationError(
                 "AI response contains a figure that is not present in the supplied evidence.",
                 "unsupported_figure",
@@ -243,7 +266,8 @@ def validate_ai_response(answer, knowledge_context=None, erp_context=None, promp
         if not citations:
             answer += "\n\n[source: %s; chunk_index: %s]" % (support[0]["source"], support[0]["chunk_index"])
 
-    numbers, texts = set(), []
+    numbers, row_counts, texts = set(), set(), []
+    _collect_row_counts(erp_context or {}, row_counts)
     _collect_evidence([{"source": c.get("source"), "content": c.get("content")} for c in chunks], numbers, texts)
     _collect_evidence(erp_context or {}, numbers, texts)
     known_text = "\n".join(texts + [prompt or ""]).casefold()
@@ -253,5 +277,5 @@ def validate_ai_response(answer, knowledge_context=None, erp_context=None, promp
                 "AI response names a source or record that is not present in the supplied evidence.",
                 "unsupported_reference",
             )
-    _check_figures(RECORD_REFERENCE_RE.sub(" ", _FILENAME_RE.sub(" ", prose)), numbers)
+    _check_figures(RECORD_REFERENCE_RE.sub(" ", _FILENAME_RE.sub(" ", prose)), numbers, row_counts)
     return answer
