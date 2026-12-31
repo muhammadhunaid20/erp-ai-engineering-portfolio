@@ -331,8 +331,12 @@ class AIOdoo20Workspace(models.Model):
             and any(term in question_text for term in inventory_terms)
         ):
             diagnostic = diagnose_inventory_valuation(self.env)
-            result.setdefault("diagnostics", []).append(diagnostic)
-            result["limitations"].extend(diagnostic.get("limitations", []))
+            if diagnostic["status"] in ("restricted", "unavailable"):
+                # Its own message names the missing role or module.
+                limit(_AREA_UNAVAILABLE)
+            else:
+                result.setdefault("diagnostics", []).append(diagnostic)
+                result["limitations"].extend(diagnostic.get("limitations", []))
 
         if queue_requested:
             access["requested"] += 1

@@ -230,6 +230,24 @@ env.cr.execute("SELECT to_regclass('public.ai_knowledge_chunks')")
 assert env.cr.fetchone()[0] == "ai_knowledge_chunks"
 PY
 
+  printf 'Verifying that the knowledge migration can be applied again without losing documents...\n'
+  count_chunks() { compose exec -T db psql -U postgres -d ai_odoo_runtime -At -c "SELECT count(*) FROM ai_knowledge_chunks"; }
+  CHUNKS_BEFORE="$(count_chunks)"
+  compose exec -T db psql -q -U postgres -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/ai-knowledge-migration.sql
+  CHUNKS_AFTER="$(count_chunks)"
+  if [[ "$CHUNKS_BEFORE" -lt 1 || "$CHUNKS_BEFORE" != "$CHUNKS_AFTER" ]]; then
+    printf 'Re-applying the knowledge migration changed the documents: %s before, %s after.\n' "$CHUNKS_BEFORE" "$CHUNKS_AFTER" >&2
+    exit 1
+  fi
+  printf 'Running the documented embedding-dimension change on the disposable rollback database...\n'
+  sed -n '/^BEGIN;$/,/^COMMIT;$/p' "$ROOT/docs/OPERATIONS-RUNBOOK.md" |
+    compose exec -T db psql -q -U postgres -d ai_odoo_runtime_rollback -v ON_ERROR_STOP=1 -v dimensions=1024
+  EMBEDDING_TYPE="$(compose exec -T db psql -U postgres -d ai_odoo_runtime_rollback -At -c \
+    "SELECT format_type(atttypid, atttypmod) FROM pg_attribute WHERE attrelid = 'ai_knowledge_chunks'::regclass AND attname = 'embedding'")"
+  if [[ "$EMBEDDING_TYPE" != "vector(1024)" ]]; then
+    printf 'The documented dimension change left the column as %s.\n' "$EMBEDDING_TYPE" >&2
+    exit 1
+  fi
   printf 'Verifying project/company RLS using the separate non-owner MCP role...\n'
   compose exec -T db psql -U ai_rag_mcp -d ai_odoo_runtime -v ON_ERROR_STOP=1 -f /opt/verify-rag-rls.sql
   printf 'Calling the shared MCP tools against the disposable database...\n'
