@@ -1,39 +1,60 @@
 # Milestone 1 — AI Odoo 20 verification evidence
 
-## Scope and revision
+- **Decision:** not accepted and not ready to merge. Open items are at the end.
+- **Scope:** AI Odoo 20 Community and the shared AI services it uses.
+- **Pull request:** [#18](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), draft, base `develop`.
+- **Addon version:** `20.0.1.13.0`.
+- **Code revision tested:** `a3baa398719a4bc27365ff3a50979802113376eb`. The live evaluation ran on
+  `b2fedd3`; the only later code change is in the browser test script.
+- **Per-gate detail:** [traceability matrix](milestone-1/TRACEABILITY.md).
 
-- Scope: AI Odoo 20 Community and only the shared AI services required by this adapter.
-- Current PR: [#18 — Milestone 1 completion](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/pull/18), base branch `develop`.
-- Latest CI-verified branch revision: `ed1caafe165a8b7070ac257d0705ad6c79c5c3e3`.
-- Addon version: `20.0.1.12.0`.
-- Explicit exclusions: AI Odoo 19, AI ERPNext 15, AI ERPNext 16, full financial reconciliation, and unverified Odoo Enterprise-specific behavior.
+All runs used disposable databases and synthetic data.
 
-## Automated verification — passed
+## Results, 2026-12-31
 
-The latest branch revision passed [GitHub Actions run #52692621317](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52692621317). All five jobs passed on `ed1caafe165a8b7070ac257d0705ad6c79c5c3e3`:
+| Check | Command or job | Result |
+|---|---|---|
+| CI, push and pull request | [push](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52998292309), [pull request](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52998299919) | All five jobs passed in both |
+| Repository tests | `python -m pytest` | 192 passed, 0 failed, 0 skipped on Python 3.10, 3.11 and 3.12 |
+| Odoo framework tests | `scripts/test_odoo_runtime.sh` | 66 run, 0 failed, 0 errors |
+| Upgrade | same | `20.0.1.7.0` to `20.0.1.13.0`; record preserved |
+| Uninstall, reinstall, backup restore | same | Passed |
+| Knowledge migration re-applied; embedding dimension changed | same | Passed |
+| Row-level security; MCP tools | same | Passed |
+| Browser, non-admin user | same | Passed on home, list, form and two reports, and at 375px |
+| Live evaluation, `qwen2.5:1.5b` | `scripts/run_odoo20_evaluation.sh` | 17 of 17 cases, no critical failure, in [CI](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52992499428) and locally |
+| Portability, Compose, lock file, compile | CI | Passed |
 
-- Python 3.10, 3.11, and 3.12 Milestone 1 test matrices.
-- Odoo 20 disposable runtime validation.
-- Deployment and shared MCP image validation.
+The harness passed locally on both Odoo builds below. `odoo:20.0` is a mutable tag, and CI
+and the development machine resolved it differently:
 
-The Odoo 20 runtime job created a disposable database, installed the addon, ran Odoo framework tests, applied the upgrade from the base revision, verified a preserved application record and shared RAG schema, uninstalled/reinstalled the addon, restored a pre-upgrade PostgreSQL backup into a separate rollback database, and checked project/company RLS using a non-owner MCP role.
+| Where | `odoo:20.0` resolved to |
+|---|---|
+| CI | `sha256:839a056252415d56c130ac520c2fdb0cca2d851ad6c9d5f5eccce94f047aa5be` |
+| Development machine | `sha256:6db78f0b6876775dca62bd693b847e589b0c6b9c49ff5dea3a805c0f614d0655` |
 
-The same runtime job created a non-admin Odoo user and ran the actual Playwright browser harness. The log reports:
+## Failures found and fixed on 2026-12-31
 
-```text
-PASS: AI Odoo 20 floating assistant browser smoke checks completed.
-Checked backend paths: /web
-Checked desktop and 375px mobile viewport; no chat message or ERP mutation was performed.
-PASS: ai_odoo20 installed; framework, RAG, PostgreSQL RLS, and non-admin browser checks passed.
-```
+| Finding | How it appeared | Fix |
+|---|---|---|
+| Escape could go to another view while a page was loading | CI failed on `a96a668` ([run](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52987857353)). Reproduced 8 of 8 times by keeping the page busy | Focus is taken back at once; 0 of 8 afterwards |
+| That fix made forms refocus their own field | Local harness failed on `c9f6f5a`; 24 of 24 loads | The guard no longer reads reactive state; 0 of 42 afterwards |
+| The new browser check ran before the assistant had opened | CI failed on `b2fedd3` ([run](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52992499475)); reproduced by delaying frames | The check waits for the assistant, then asserts the same thing |
+| A document could supply a "current" balance | Review of gate C7 | Questions about live balances never search documents |
+| The model invented "1 unit" in stock and the evaluation passed it | Reading the evaluation answers | The number of rows read is no longer evidence for a quantity |
+| A user without the role was told which role or module was missing | New test on real stock moves | One neutral message |
 
-The Odoo framework access suite creates two ordinary users, a system administrator, and two companies. It verifies workspace owner privacy, active-company isolation, chat-history privacy, admin-only provider setup, and audit access. These are disposable CI fixtures, not proof of authorization against every user's live production data.
+The evaluation scored the invented quantity as a pass, so read the answers as well as the score.
 
-Provider adapter unit tests cover Ollama, OpenAI, and Anthropic success responses, missing cloud credentials, HTTP authentication errors, timeouts, unavailable endpoints, malformed JSON, non-object payloads, and empty responses. These are deterministic adapter tests; they do not constitute live endpoint acceptance for every cloud provider.
+## Earlier evidence, 2026-12-30
+
+The fresh-machine script completed once in an isolated stack. Credential rotation, backup,
+restore and the embedding-dimension change in [the runbook](OPERATIONS-RUNBOOK.md) were
+executed there too.
 
 ## Target WSL deployment — operator evidence supplied 2026-12-30
 
-The repository owner ran `deployment/provision-odoo-runtime-role.sh` successfully against the local Odoo 20 test database. The supplied output confirms:
+This applies to addon `20.0.1.12.0`, not to the current version. The repository owner ran `deployment/provision-odoo-runtime-role.sh` successfully against the local Odoo 20 test database. The supplied output confirms:
 
 - A fresh PostgreSQL custom-format backup was created before role conversion.
 - Odoo was upgraded using the dedicated `ai_odoo_app` login.
@@ -48,45 +69,22 @@ On 2026-12-30, the operator ran `scripts/test_odoo20_browser.py` against this ta
 
 The bootstrap PostgreSQL `odoo` account remains a privileged administrative account by design; it is not the Odoo web runtime login. Do not use it as the application runtime identity.
 
-## Verified implementation areas
+## Limits
 
-- Floating assistant is registered in the Odoo backend and supports responsive/accessibility interaction behavior.
-- Authenticated chat, conversation listing, history retrieval, new conversation, and deletion paths.
-- Conversation ownership and active-company isolation through normal Odoo ORM access.
-- Provider configuration and connection testing restricted to system administrators; no silent provider fallback.
-- Payload-free audit metadata for chat, history, provider tests/errors, invalid output, and conversation deletion.
-- Bounded model output and validation of citations against retrieved source/chunk pairs.
-- Project/company-scoped pgvector retrieval with approved-shared-document policy and graceful retrieval failure handling.
-- PostgreSQL RAG tables are owned by a separate NOLOGIN role and protected by forced RLS.
-- Odoo runtime database login is separate from bootstrap administrator and has no superuser/database-creation/role-creation/RLS-bypass privileges; Odoo has SELECT-only access to shared knowledge chunks.
-- Payroll/salary requests are blocked by a deterministic Community-scope response before ERP context retrieval, RAG, or LLM invocation.
-- Trial Balance versus Stock Balance/Inventory Valuation requests are explicitly declined until complete, comparable report-engine data is available.
-- Reporting-date requests do not treat today's date as proof of the latest reporting period.
-- Read-only, bounded Odoo 20 inventory valuation diagnostics; optional queue-job diagnostics are role-gated.
-- MCP shared ingestion is disabled unless both explicit environment approvals are enabled.
-- MCP ERP-record tools remain disabled until verified caller identity and delegated Odoo ACL/record-rule/company authorization are implemented.
+- **Answers can be wrong.** Output checks reject invented figures, references and citations.
+  They do not catch every unsupported sentence, or a real figure under a wrong label.
+- The evaluation is 17 fixed cases with one small model. Answers differ between machines.
+- Provider keys and conversations are plain text in PostgreSQL and its backups. Users,
+  administrators included, cannot read the key over RPC.
+- OCA queue-job diagnostics were tested with mocks only.
+- There is no streaming, alerting, per-user rate limit or automatic deletion of conversations.
+- MCP ERP-record tools stay disabled until delegated Odoo identity exists.
+- Payroll, financial statements, full reconciliation and Odoo Enterprise are out of scope.
 
-## Remaining acceptance evidence and scope limits
+## Still open
 
-1. **Live evaluation dataset:** seed the documented synthetic fixtures in a dedicated disposable Odoo 20 evaluation database, then run the complete JSONL dataset against the live Ollama provider. Review the report and answer quality. The runner is implemented but a live report has not been produced.
-2. **Target browser acceptance:** passed on 2026-12-30 using `scripts/test_odoo20_browser.py` and a non-admin internal Odoo user against `odoo20_ai_test`; desktop and 375px mobile checks passed without sending a chat message or mutating ERP records. This evidence applies to the tested user and deployment.
-3. **Live multi-user/company acceptance:** CI tests cover two ordinary users, an administrator, and two companies. A separate acceptance pass with representative target-instance users and company memberships is still required.
-4. **Cloud-provider live acceptance:** Ollama inference and embeddings were verified in the target environment. Live positive/negative/timeout acceptance against OpenAI and Anthropic endpoints has not been performed; do not configure paid cloud endpoints without explicit approval.
-5. **Complete financial reconciliation:** not implemented in this milestone. Bounded ORM samples are not sufficient to calculate or claim complete Trial Balance versus Stock Balance/Inventory Valuation totals.
-6. **MCP ERP-record access:** intentionally disabled pending verified delegated identity and native Odoo authorization.
-7. **Odoo Enterprise:** Enterprise-specific behavior has not been separately validated.
-
-## Safe scope boundaries
-
-- This milestone targets Odoo 20 Community; Enterprise-specific behavior is not certified.
-- Payroll, payslips, wages, and salary data are out of scope for this Community adapter.
-- A complete Trial Balance versus Stock Balance/Inventory Valuation reconciliation is not claimed.
-- Inventory diagnostics are bounded, read-only review candidates. They do not post, repair, or reconcile accounting entries.
-- API keys are stored in Odoo system configuration parameters; this addon does not provide a dedicated encrypted secrets vault.
-- Do not use production data for evaluation fixtures. Use synthetic sentinels only in a dedicated disposable database.
-
-## Release status
-
-Automated CI is green on `ed1caafe165a8b7070ac257d0705ad6c79c5c3e3` (run #52692621317), including the Python 3.10/3.11/3.12 validation matrix, disposable Odoo 20 runtime validation, and deployment/shared MCP validation. Target-instance browser acceptance also passed separately on 2026-12-30. Do not infer live RAG or target multi-user/company acceptance from CI or the browser smoke test; those remain separate gates. The target WSL deployment has passed backup-first runtime-role provisioning, restricted-login upgrade, live Ollama inference, and 768-dimensional embedding checks.
-
-Milestone 1 is **not yet fully accepted or ready to merge**. The live evaluation report and target-instance multi-user/company acceptance remain outstanding. OpenAI/Anthropic live endpoint acceptance is also outstanding if those providers remain release-supported. PR #18 remains a draft and has not been merged into `develop` or `main`.
+1. **Target acceptance:** representative users and companies in the target Odoo. Automated
+   tests with synthetic users do not replace it.
+2. **Gate D5:** the owner must accept the documented limit of the output checks, or ask for more.
+3. **OpenAI and Anthropic:** never called live. The owner must approve a test or ship them as
+   unverified.

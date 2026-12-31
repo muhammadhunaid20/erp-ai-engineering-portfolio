@@ -13,7 +13,7 @@ This is a development-beta portfolio demonstration, not a production-certificati
 3. **Show provider configuration (45–60 seconds).** As an administrator, open AI Setup and show the selected provider, model, endpoint, and successful connection test. For the local demo, use the already configured Ollama provider. Do not reveal API keys or credentials.
 4. **Ask an authorized operational question (60–90 seconds).** Use a question grounded in records visible to the demo user. Explain that the server builds context through the authenticated Odoo environment and allowlisted fields; it does not use administrator elevation to read business records.
 5. **Show knowledge retrieval (60–90 seconds).** Ask about a seeded, approved policy document. Show the cited source/chunk in the answer and explain that the knowledge search is scoped by project/company policy.
-6. **Show a safe refusal (45–60 seconds).** Ask for payroll or another out-of-scope/restricted item. The Community adapter should refuse rather than infer or disclose protected information.
+6. **Show a safe refusal (45–60 seconds).** Ask for payroll or another out-of-scope/restricted item. The Community adapter should refuse rather than infer or disclose protected information. As an administrator, open the audit view and show the recorded decision without any prompt text.
 7. **Close with engineering evidence (45–60 seconds).** Show the CI workflow, addon tests, RLS checks, and browser smoke-test report. Distinguish automated disposable-environment evidence from target-instance acceptance.
 
 ## Suggested demo environment
@@ -27,16 +27,18 @@ This is a development-beta portfolio demonstration, not a production-certificati
 ## Claims supported by current automated evidence
 
 - Addon installation, upgrade, uninstall/reinstall, and backup/restore checks in a disposable Odoo 20 runtime.
-- Automated Odoo access tests covering two ordinary users, an administrator, and two companies.
+- Automated Odoo tests, including HTTP requests, for private conversations, company switching, field and record rules, a write-only provider key, and valuation diagnostics on real stock moves.
 - PostgreSQL RAG schema and forced-row-level-security checks using restricted database roles.
 - Provider adapter unit tests for Ollama, OpenAI, and Anthropic success/error handling.
-- Playwright browser interaction checks in CI for desktop and a 375px mobile viewport.
+- Playwright checks in CI on the home page, a list, a form and two reports, at desktop and 375px mobile widths.
+- A live evaluation with the local `qwen2.5:1.5b` model on a disposable Odoo with synthetic data. See the [evidence report](milestone-1-evidence.md) for the result and its limits.
 - Target WSL evidence supplied for backup-first restricted runtime-role provisioning, live Ollama chat inference, 768-dimensional embeddings, and a successful non-admin Playwright browser run on desktop and 375px mobile.
 
 ## Important boundaries
 
 - Target WSL Playwright browser acceptance passed on 2026-12-30 against `odoo20_ai_test` using a non-admin internal user. The test covered the assistant launcher, dialog, composer focus, conversation history, keyboard dismissal/focus restoration, and mobile viewport bounds. It did not send chat messages or mutate ERP records.
-- A live end-to-end RAG evaluation report against a dedicated disposable Odoo database has not yet been produced. The evaluation runner requires documented synthetic fixtures in a separate disposable database.
+- The evaluation uses fixed rules, one small model and synthetic data. It is not a measure of general answer quality, and small models can still give weak or wrong answers.
+- Acceptance by representative users on the target deployment is still open.
 - Live OpenAI and Anthropic endpoints have not been accepted; unit tests are not live-provider verification.
 - MCP ERP-record tools remain disabled pending verified delegated identity and native Odoo authorization.
 - Payroll, complete Trial Balance versus Stock Balance reconciliation, Odoo Enterprise certification, and the other ERP adapters are outside this milestone.

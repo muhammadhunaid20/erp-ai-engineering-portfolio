@@ -27,7 +27,7 @@ The optional repository development harness is documented in [deployment/README.
 
 Open **AI Odoo 20 App → AI Setup** as an Odoo system administrator. Select a provider, confirm the model and endpoint, enter an API key for a cloud provider, and select **Test Connection**.
 
-The test sends a real inference request and expects a non-empty response. The tested values are saved only after success. A real request may consume quota or incur a provider charge.
+The test sends a real inference request and expects a non-empty response. **Test Connection** saves the tested values only after success; Odoo's standard **Save** button stores them without a test. The API key field is write-only: a stored key is never sent back to the browser, and it is deleted when the provider or endpoint changes. A real request may consume quota or incur a provider charge.
 
 | Provider | Documented default model | Endpoint |
 |---|---|---|
@@ -53,6 +53,8 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Inventory valuation diagnostics use Odoo 20's move-based stock accounting model. They inspect a bounded sample of completed, real-time-valued stock moves using the authenticated user's ORM access and Odoo's own valuation-accounting eligibility check. They identify expected-but-missing journal entries and linked journal entries that are not posted; they do not calculate monetary balances, modify records, or claim a complete reconciliation.
 - When the optional OCA `queue_job` module is installed, system administrators can inspect failed and long-running jobs for the active company. Queue diagnostics are read-only and never retry, cancel, or modify jobs.
 
+- System administrators can also ask about scheduled actions that keep failing or are overdue. This check is read-only and database-wide.
+- A question about a live balance or stock level never searches documents, even if it names one. Documents are not a source of current figures.
 - AI Workspace and chatbot interface/backend endpoint.
 - Administrator-only AI Setup screen.
 - Provider selection, model, endpoint, and API-key configuration.
@@ -63,7 +65,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 
 ## Security notes and known limitations
 
-- API keys are masked in the settings interface but stored in Odoo system configuration parameters. This addon does not provide an encrypted secrets vault.
+- The API key is stored in a server-side model that no user, administrators included, can read over RPC. It is still plain text in PostgreSQL and therefore in backups; this addon does not provide an encrypted secrets vault.
 - Restrict system-administrator access and protect database backups.
 - Do not expose an unauthenticated Ollama endpoint to the public internet.
 - Apply the shared knowledge migration using a database administrator/owner, not the Odoo application login. The Odoo database role must be non-superuser, have no `BYPASSRLS`, and must not own `ai_knowledge_chunks`; grant it `SELECT` only on that table. MCP must use a separate non-owner login with only the privileges needed for knowledge retrieval and approved ingestion. If the Odoo database login is a superuser, has `BYPASSRLS`, or owns the knowledge table, PostgreSQL RLS does not protect this path; the explicit project/company SQL filters remain in place but are not a substitute for role separation.
@@ -75,7 +77,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 
 ## Browser smoke test
 
-A non-destructive Playwright smoke harness is provided for the floating assistant. It checks the launcher and dialog on each configured backend path, accessible composer/log controls, automatic focus into the composer and restoration to the launcher, Escape-to-close behavior, and layout bounds at a 375px viewport. It does not send chat messages or change ERP records.
+A non-destructive Playwright smoke harness is provided for the floating assistant. It checks the launcher and dialog on each configured backend path, accessible composer/log controls, keyboard focus, Escape-to-close behavior, and layout bounds at a 375px viewport. Loading, answer, empty, error and history-failure states use responses intercepted in the browser, so no chat message reaches Odoo or a provider and no ERP record changes.
 
 This is an **optional developer/CI test tool**, not an AI Odoo 20 runtime dependency. Odoo addon users do not install Playwright, Chromium, or browser shared libraries. Keep the browser outside the Odoo container.
 
@@ -83,7 +85,7 @@ On Ubuntu/WSL, use a dedicated virtual environment and let Playwright install th
 
 ```bash
 python3 -m venv "$HOME/.venvs/odoo20-browser"
-"$HOME/.venvs/odoo20-browser/bin/python" -m pip install --upgrade pip playwright
+"$HOME/.venvs/odoo20-browser/bin/python" -m pip install -r requirements-browser.txt
 "$HOME/.venvs/odoo20-browser/bin/python" -m playwright install chromium
 "$HOME/.venvs/odoo20-browser/bin/python" -m playwright install-deps chromium
 ```
@@ -101,7 +103,7 @@ $HOME/.venvs/odoo20-browser/bin/python scripts/test_odoo20_browser.py
 unset ODOO20_BROWSER_PASSWORD
 ```
 
-Optionally set `ODOO20_BROWSER_PATHS` to comma-separated same-origin backend paths, for example `/web,/web#action=123`. Use a dedicated non-production internal user with the addon installed. The script performs UI-only checks and does not verify provider inference, ACL correctness, or production deployment configuration. Browser results must be saved as release evidence after execution.
+Optionally set `ODOO20_BROWSER_PATHS` to comma-separated same-origin backend paths, for example `/web,/odoo/moves-analysis`. Use a dedicated non-production internal user with the addon installed. The script performs UI-only checks and does not verify provider inference, ACL correctness, or production deployment configuration. Browser results must be saved as release evidence after execution.
 
 ## Local authenticated chatbot regression loop
 
@@ -128,8 +130,8 @@ The runner authenticates through Odoo JSON-RPC and tests greeting latency, activ
 
 ## Verification
 
-The Milestone 1 CI installs this addon into a disposable Odoo 20 database only. Addon security tests are loaded from `tests/__init__.py`; passing CI verifies installation and those framework tests, but does not replace live-provider, RAG, browser interaction, or adversarial security testing. The optional browser harness preflight is unit-tested in CI; the real browser run remains an operator acceptance step.
+CI installs this addon into a disposable Odoo 20 database, runs its framework tests, upgrades, uninstalls and restores it, and runs the browser check as a non-admin user. A separate workflow runs the live evaluation with a small local Ollama model and synthetic data. Neither replaces acceptance by your own users on your own deployment. Results are in [the evidence report](../../../docs/milestone-1-evidence.md).
 
 ## Status
 
-**Development beta.** Provider setup and a real inference connection test have been exercised in an Odoo 20 test environment. RAG runtime behavior and security isolation remain subject to live verification. Test on a non-production database before wider use.
+**Development beta.** Provider setup and a real inference connection test have been exercised in an Odoo 20 test environment. Retrieval and isolation are checked by the live evaluation on synthetic data only; OpenAI and Anthropic have not been tested against their live services. Small local models can still give weak or wrong answers, so verify important results. Test on a non-production database before wider use.

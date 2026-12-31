@@ -58,7 +58,7 @@ From an attached backend container, verify that `http://ollama:11434/api/tags` i
 
 ## Reproducibility boundaries
 
-The Compose file pins the Ollama image to a release tag, while model tags identify the model versions requested from Ollama. For strict archival reproducibility, record the resolved image digest and model manifest digest used by a release. Docker volumes and model weights are machine-local runtime artifacts and are intentionally not copied through Git.
+Image tags (`ollama/ollama:latest`, `odoo:20.0`, `pgvector/pgvector:pg16`) and Ollama model tags are mutable; they are not release pins. For a release, set `OLLAMA_IMAGE`, `ODOO_IMAGE` and `POSTGRES_IMAGE` to digests and record the model IDs, as described in [the operations runbook](../docs/OPERATIONS-RUNBOOK.md#pin-images-for-a-release). Docker volumes and model weights are machine-local runtime artifacts and are intentionally not copied through Git.
 
 ## Odoo 20 disposable harness: least-privilege database login
 

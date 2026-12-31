@@ -141,6 +141,9 @@ References resolved on the validation machine on 2026-12-30:
 | `qwen2.5:1.5b` | model ID `65ec06548149` |
 | `nomic-embed-text:latest` | model ID `0a109f422b47` |
 
+The `odoo:20.0` tag has already moved: CI resolved it to
+`odoo@sha256:839a056252415d56c130ac520c2fdb0cca2d851ad6c9d5f5eccce94f047aa5be` on 2026-12-31.
+
 `start-ai-services.sh` keeps installed models; set `AI_REFRESH_MODELS=1` to pull again.
 Playwright and Chromium are used only by the browser acceptance test. They are not
 runtime dependencies of the addon.
