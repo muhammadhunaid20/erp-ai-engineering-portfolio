@@ -172,6 +172,17 @@ class TestERPBoundaries(AIOdoo20Fixtures, TransactionCase):
         self.assertEqual(outcome["sources"], [
             {"source": "visitor-policy.md", "chunk_index": 0, "similarity": 0.9}])
 
+    def test_documents_never_support_a_live_balance(self):
+        """Neither the search nor a figure copied from a document may reach the answer."""
+        question = "According to the warehouse manual, how many zorbium units are currently in stock?"
+        with patch(RAG_SEARCH) as search, self._provider("Zorbium Alpha: 4,417 units in stock.") as provider, \
+                mute_logger(WORKSPACE_LOGGER):
+            outcome = self._workspace(self.stock_user)._run_assistant(question)
+        search.assert_not_called()
+        self.assertIn("Zorbium Alpha", provider.sent)
+        self.assertEqual((outcome["decision"], outcome["reason_code"]), ("refused", "unsupported_figure"))
+        self.assertEqual(outcome["sources"], [])
+
     # --- RAG isolation through the Odoo database role ---------------------
 
     def test_rag_returns_only_the_active_project_and_company(self):

@@ -44,3 +44,25 @@ def test_knowledge_terms_match_whole_words():
     assert policy.is_knowledge_question("Which policies apply?")
     assert not policy.is_knowledge_question("A question about philosophy")
     assert not policy.is_knowledge_question("Show manually created invoices")
+
+
+@pytest.mark.parametrize("prompt", [
+    "According to the warehouse manual, how many KESTREL units are currently in stock?",
+    "What does the finance policy say our current bank balance is?",
+    "Per the documentation, what are today's stock levels?",
+    "How many units do we have on hand according to the manual?",
+])
+def test_documents_are_never_searched_for_live_balances(prompt):
+    assert not policy.is_knowledge_question(prompt)
+
+
+@pytest.mark.parametrize("prompt", [
+    "What does the current policy say about stock adjustments?",
+    "What minimum stock level does the policy require?",
+    "What does the current policy say about minimum stock levels?",
+    "How do I correct a stock balance?",
+    "How do I check the current stock levels?",
+    "What does the returned goods procedure say about inspection?",
+])
+def test_policy_questions_about_balances_still_search_documents(prompt):
+    assert policy.is_knowledge_question(prompt)

@@ -36,6 +36,15 @@ _AGGREGATE_RE = re.compile(
     r"expenses?|invoices?|bills?|purchases?|stock value|inventory value|balances?|outstanding|due|owed)\b|"
     r"\bhow much\b.{0,30}\b(?:owe|owed|outstanding|due)\b"
 )
+# A live balance or stock figure, as opposed to a rule about balances.
+_LIVE_MARKER = (
+    r"(?:current(?!\s+(?:polic|procedure|manual|document|sop|version))|currently|now|today|today's|"
+    r"at the moment|latest|do we have|have we)"
+)
+_BALANCE = r"(?:balances?|stock levels?|on[- ]hand|in stock|(?:amounts?|cash) (?:due|owed|outstanding))"
+_LIVE_BALANCE_RE = re.compile(
+    r"\b%s\b.{0,60}\b%s\b|\b%s\b.{0,60}\b%s\b" % (_LIVE_MARKER, _BALANCE, _BALANCE, _LIVE_MARKER)
+)
 # Odoo sequence style references, for example INV/2026/00042 or S00012.
 RECORD_REFERENCE_RE = re.compile(r"\b[A-Z][A-Z0-9]*(?:/[A-Z0-9]+)*/\d+\b|\b[A-Z]{1,3}\d{4,}\b")
 
@@ -48,8 +57,18 @@ def is_greeting(prompt):
     return bool(GREETING_RE.fullmatch((prompt or "").strip()))
 
 
+def is_live_balance_question(prompt):
+    normalized = normalize(prompt)
+    if re.search(r"\bhow (?:do i|to|can i)\b", normalized):
+        return False
+    return bool(_LIVE_BALANCE_RE.search(normalized))
+
+
 def is_knowledge_question(prompt):
-    return bool(_KNOWLEDGE_RE.search(normalize(prompt)))
+    """Whether to search documents. Never for a live balance, even if the question names a
+    document: a figure in a document can be stale and must not be used as evidence for it.
+    """
+    return bool(_KNOWLEDGE_RE.search(normalize(prompt))) and not is_live_balance_question(prompt)
 
 
 def is_trial_balance_stock_comparison(prompt):
