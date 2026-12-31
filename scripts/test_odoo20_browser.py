@@ -129,6 +129,8 @@ def check_focus_is_kept(page):
     """A view that finishes loading late must not take the keyboard from a user who just opened
     the assistant, but a user can still leave the assistant by clicking elsewhere."""
     composer = page.get_by_role("textbox", name="Message the AI assistant")
+    # Opening is asynchronous; the guard starts when the assistant has taken the focus.
+    page.wait_for_function("document.activeElement?.getAttribute('aria-label') === 'Message the AI assistant'")
     # Checked in the same task: a key pressed before the focus returns would go to the other view.
     kept = page.evaluate("""() => {
         const field = document.createElement("input");
