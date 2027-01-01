@@ -119,9 +119,8 @@ Before declaring a release reproducible, record:
 
 ## Validation limits
 
-Passing repository CI proves only the static checks, unit tests, Compose
-configuration validation, and MCP image build/runtime smoke test defined by
-the workflow. It does not prove clean install/upgrade on all four ERP versions,
-live provider inference, record-rule isolation, multi-company security,
-backups, or production readiness. Those require disposable instances of each
-exact supported ERP version and explicit integration/security test evidence.
+Passing CI proves the static checks, repository tests, Compose validation, the MCP
+image, and, **for Odoo 20 Community only**, the disposable runtime checks listed in
+[ERP runtime validation](testing/ERP-RUNTIME-VALIDATION.md). It proves nothing about the
+runtime behaviour of the other adapters, cloud providers, a real deployment or production
+readiness.

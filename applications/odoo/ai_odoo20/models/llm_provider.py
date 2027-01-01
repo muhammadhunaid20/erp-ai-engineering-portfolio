@@ -1,5 +1,7 @@
 """Provider adapters used by the Odoo AI application."""
+import http.client
 import json
+import time
 import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
@@ -9,10 +11,54 @@ DEFAULT_OPENAI_MODEL = "gpt-4.1-mini"
 DEFAULT_OLLAMA_MODEL = "qwen2.5:1.5b"
 DEFAULT_OLLAMA_URL = "http://ollama:11434"
 DEFAULT_TIMEOUT = 60
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+# Only failures where the provider did not process the request are retried, once.
+# Timeouts are not: a retry would hold the Odoo worker for twice the time limit.
+RETRY_STATUS = (502, 503, 504)
+RETRY_DELAY = 0.5
+# Large enough for the bounded system prompt and context. Ollama otherwise drops the
+# beginning of a long prompt, including the safety instructions, without an error.
+OLLAMA_CONTEXT_TOKENS = 8192
+TRUNCATION_NOTICE = "\n\n[This answer was cut off at the provider's output limit and may be incomplete.]"
 
 
 class LLMError(Exception):
     """Provider failure without exposing secrets."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects, which would forward the API key and prompt to another host."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+_default_opener = urllib.request.build_opener(_NoRedirect).open
+
+
+def read_bounded(response, limit=MAX_RESPONSE_BYTES):
+    """Read a complete HTTP body, refusing anything larger than ``limit`` bytes."""
+    data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("The response is too large.")
+    return data
+
+
+def _is_transient(exc):
+    if isinstance(exc, urllib.error.HTTPError):
+        return exc.code in RETRY_STATUS
+    reason = getattr(exc, "reason", exc)
+    return isinstance(reason, ConnectionRefusedError)
+
+
+def _open_with_retry(req, timeout, opener):
+    try:
+        return opener(req, timeout=timeout)
+    except urllib.error.URLError as exc:
+        if not _is_transient(exc):
+            raise
+    time.sleep(RETRY_DELAY)
+    return opener(req, timeout=timeout)
 
 
 def _post_json(url, body, headers, timeout, opener):
@@ -25,8 +71,8 @@ def _post_json(url, body, headers, timeout, opener):
     except (TypeError, ValueError) as exc:
         raise LLMError("The provider endpoint is invalid. Use a complete HTTP or HTTPS URL.") from exc
     try:
-        with opener(req, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode())
+        with _open_with_retry(req, timeout, opener) as resp:
+            payload = json.loads(read_bounded(resp).decode())
             if not isinstance(payload, dict):
                 raise LLMError("Provider returned an invalid response.")
             return payload
@@ -46,7 +92,8 @@ def _post_json(url, body, headers, timeout, opener):
         raise LLMError(
             "Could not reach the selected AI provider. Check its endpoint and network access."
         ) from exc
-    except (ValueError, UnicodeDecodeError, TypeError) as exc:
+    except (http.client.HTTPException, ValueError, TypeError, RecursionError) as exc:
+        # Includes truncated bodies (IncompleteRead), oversized bodies and invalid JSON.
         raise LLMError("Provider returned an invalid response.") from exc
 
 
@@ -90,7 +137,7 @@ class AnthropicProvider:
             self.url = endpoint + "/messages"
         else:
             self.url = endpoint + "/v1/messages"
-        self._open = opener or urllib.request.urlopen
+        self._open = opener or _default_opener
 
     def generate(self, prompt, system=None):
         body = {
@@ -115,7 +162,7 @@ class AnthropicProvider:
         ).strip()
         if not result:
             raise LLMError("Provider returned an empty response.")
-        return result
+        return result + (TRUNCATION_NOTICE if payload.get("stop_reason") == "max_tokens" else "")
 
 
 class OpenAIProvider:
@@ -130,7 +177,7 @@ class OpenAIProvider:
         endpoint = _endpoint(base_url, "https://api.openai.com/v1")
         self.url = endpoint if endpoint.endswith("/chat/completions") else endpoint + "/chat/completions"
         self.timeout = timeout
-        self._open = opener or urllib.request.urlopen
+        self._open = opener or _default_opener
 
     def generate(self, prompt, system=None):
         messages = []
@@ -156,7 +203,7 @@ class OpenAIProvider:
         )
         if not result:
             raise LLMError("Provider returned an empty response.")
-        return result
+        return result + (TRUNCATION_NOTICE if first.get("finish_reason") == "length" else "")
 
 
 class OllamaProvider:
@@ -168,7 +215,7 @@ class OllamaProvider:
         self.base_url = _endpoint(base_url, DEFAULT_OLLAMA_URL)
         self.url = self.base_url + "/api/chat"
         self.timeout = timeout
-        self._open = opener or urllib.request.urlopen
+        self._open = opener or _default_opener
 
     def generate(self, prompt, system=None):
         messages = []
@@ -176,9 +223,15 @@ class OllamaProvider:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
         payload = _post_json(
-            self.url, {"model": self.model, "messages": messages, "stream": False},
+            self.url,
+            {
+                "model": self.model, "messages": messages, "stream": False,
+                "options": {"num_ctx": OLLAMA_CONTEXT_TOKENS, "temperature": 0},
+            },
             {}, self.timeout, self._open,
         )
+        if payload.get("done") is False:
+            raise LLMError("Provider returned an incomplete response.")
         message = payload.get("message") or {}
         if not isinstance(message, dict):
             raise LLMError("Provider returned an invalid response.")
@@ -186,7 +239,7 @@ class OllamaProvider:
         result = content.strip() if isinstance(content, str) else ""
         if not result:
             raise LLMError("Ollama returned an empty response.")
-        return result
+        return result + (TRUNCATION_NOTICE if payload.get("done_reason") == "length" else "")
 
 
 def get_provider(name, api_key=None, model=None, **kwargs):

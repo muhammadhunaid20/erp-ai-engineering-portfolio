@@ -1,8 +1,10 @@
 services:
   db:
-    image: pgvector/pgvector:pg16
+    # Tags are mutable. Set POSTGRES_IMAGE / ODOO_IMAGE to image@sha256:... for a pinned release.
+    image: ${POSTGRES_IMAGE:-pgvector/pgvector:pg16}
     environment:
       POSTGRES_DB: postgres
+      # Bootstrap/admin account: never use this account for the Odoo web service.
       POSTGRES_USER: odoo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD using deployment/.env}
     volumes:
@@ -19,16 +21,19 @@ services:
           - deployment-db
 
   web:
-    image: odoo:20.0
+    image: ${ODOO_IMAGE:-odoo:20.0}
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "8069:8069"
+      # Loopback only by default: this development service has no TLS or reverse proxy.
+      - "${ODOO_BIND_ADDRESS:-127.0.0.1}:${ODOO_PORT:-8069}:8069"
     environment:
       HOST: deployment-db
-      USER: odoo
-      PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD using deployment/.env}
+      # Dedicated least-privilege runtime login, provisioned by
+      # deployment/provision-odoo-runtime-role.sh.
+      USER: ${ODOO_DB_USER:?Run deployment/provision-odoo-runtime-role.sh first}
+      PASSWORD: ${ODOO_DB_PASSWORD:?Run deployment/provision-odoo-runtime-role.sh first}
     volumes:
       - ../applications/odoo/ai_odoo20:/mnt/extra-addons/ai_odoo20
       - odoo20_data:/var/lib/odoo
@@ -43,3 +48,4 @@ volumes:
 networks:
   ai_shared:
     external: true
+    name: ${AI_SHARED_NETWORK:-ai_shared}

@@ -18,16 +18,35 @@ company context.
 
 1. Install the embedding model in the shared Ollama service:
    `docker exec ollama ollama pull nomic-embed-text`.
-2. Apply `ai-platform/mcp/migrations/001_knowledge_and_audit.sql` to the
-   intended AI database.
-3. Copy `ai-platform/mcp/.env.example` to a private local environment file
+2. If MCP is enabled, create its dedicated login before applying the migration
+   (or re-apply the migration after creating it):
+   ```sql
+   CREATE ROLE ai_rag_mcp LOGIN PASSWORD '<dedicated-secret>'
+       NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
+   ```
+   Inject the password securely; never commit it.
+3. Apply `ai-platform/mcp/migrations/001_knowledge_and_audit.sql` to the
+   intended AI database as a PostgreSQL database administrator. The migration
+   creates or hardens the `ai_rag_owner` NOLOGIN role and makes it the owner of
+   both RAG tables. It hardens and grants the existing `ai_rag_mcp` role when
+   present. The pgvector extension remains owned by the administrator.
+4. Copy `ai-platform/mcp/.env.example` to a private local environment file
    (or inject the same variables through your process manager).
-4. Configure `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`,
+5. Configure `PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`,
    `PROJECT_KEY`, `OLLAMA_URL`, and `MCP_ACTOR_ID`.
-5. Keep `RAG_INGEST_ENABLED=false` except in a controlled ingestion workflow.
-6. From this directory, create a virtual environment and install the
+6. Keep `RAG_INGEST_ENABLED=false` except in a controlled ingestion workflow.
+7. The migration grants the pre-created `ai_rag_mcp` login only the required
+   knowledge/audit table and sequence permissions. Keep that role non-superuser,
+   non-owner, `NOINHERIT`, and `NOBYPASSRLS`.
+8. Configure the Odoo backend to connect as a separate non-superuser login
+   (the disposable Odoo 20 harness uses `ai_odoo_app`). It receives
+   `SELECT` only on `ai_knowledge_chunks`; it receives no access to
+   `ai_tool_audit` and cannot ingest through this database path. Never use the
+   PostgreSQL bootstrap/admin account as the Odoo web-service login.
+9. Set `PGUSER=ai_rag_mcp` and its dedicated password in the private MCP
+   environment. From this directory, create a virtual environment and install
    requirements: `python -m venv .venv && .venv/bin/pip install -r requirements.txt`.
-7. Run `python server.py` from this directory in the configured environment.
+10. Run `python server.py` from this directory in the configured environment.
 
 The default embedding model returns 768 dimensions; keep the model,
 `EMBEDDING_DIMENSIONS`, and SQL `VECTOR(768)` schema aligned.
@@ -41,8 +60,20 @@ The default embedding model returns 768 dimensions; keep the model,
   substitute for Odoo record rules.
 - Audit events store actor, project, tool, decision and reason code, not prompt
   text, secrets or business-record payloads.
-- Production still requires a non-owner database role, tested RLS policies,
-  secret management, source ACL synchronization and delegated ERP identity.
+- `ai_rag_owner` is a NOLOGIN, non-superuser role that owns the RAG tables.
+  The Odoo runtime login is a separate non-superuser with no
+  `CREATEDB`, `CREATEROLE`, or `BYPASSRLS` privilege and has read-only
+  access to knowledge chunks. The MCP login is also non-owner and has only
+  the table privileges required for retrieval and controlled ingestion.
+- The migration enables and forces RLS on both tables. The Odoo and MCP roles
+  must not be superusers or table owners; otherwise PostgreSQL can bypass the
+  policies. The RLS context is set by trusted application code and is defense
+  in depth, not protection against compromise of the database credentials.
+- The Odoo 20 CI runtime applies the migration as a database administrator and
+  exercises company/project/shared-document and audit isolation using the
+  separate non-owner MCP role. It also verifies Odoo's read-only table grants.
+- Production still requires secret management, source ACL synchronization and
+  delegated ERP identity.
 
 ## Container
 

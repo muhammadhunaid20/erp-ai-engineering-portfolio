@@ -58,4 +58,24 @@ From an attached backend container, verify that `http://ollama:11434/api/tags` i
 
 ## Reproducibility boundaries
 
-The Compose file pins the Ollama image to a release tag, while model tags identify the model versions requested from Ollama. For strict archival reproducibility, record the resolved image digest and model manifest digest used by a release. Docker volumes and model weights are machine-local runtime artifacts and are intentionally not copied through Git.
+Image tags (`ollama/ollama:latest`, `odoo:20.0`, `pgvector/pgvector:pg16`) and Ollama model tags are mutable; they are not release pins. For a release, set `OLLAMA_IMAGE`, `ODOO_IMAGE` and `POSTGRES_IMAGE` to digests and record the model IDs, as described in [the operations runbook](../docs/OPERATIONS-RUNBOOK.md#pin-images-for-a-release). Docker volumes and model weights are machine-local runtime artifacts and are intentionally not copied through Git.
+
+## Odoo 20 disposable harness: least-privilege database login
+
+The Odoo web container must **not** connect as the PostgreSQL bootstrap account. In this disposable integration harness, PostgreSQL keeps the initial `odoo` role as the cluster administrator for database administration and health checks; the Odoo application connects as the separate `ai_odoo_app` login, which is not a superuser and cannot create roles or databases or bypass row-level security.
+
+Before you start: the knowledge migration must be applied, and the shared Ollama service with both models must run on the same Docker network, because the last step makes a live model call. The MCP login `ai_rag_mcp` is optional. A stack made by `setup-odoo20-dev.sh` already has the restricted login; use this script there only to change its password.
+
+1. Copy `deployment/.env.example` to `deployment/.env` and set a unique `POSTGRES_PASSWORD`. The provisioning script generates and writes a separate random `ODOO_DB_PASSWORD`; do not reuse the administrator password.
+2. From the repository root, run:
+
+   ```bash
+   bash ./deployment/provision-odoo-runtime-role.sh
+   ```
+
+3. The script creates a fresh custom-format database backup, stops only the Odoo web service, creates/updates the restricted login, leaves the database owned by the bootstrap administrator, grants the runtime login only database CONNECT/TEMPORARY and schema USAGE/CREATE privileges, transfers only non-extension application tables/sequences/views previously owned by the bootstrap role, leaves pgvector and its extension objects administrator-owned, grants the Odoo runtime role read-only access to `ai_knowledge_chunks`, verifies that both RAG tables remain owned by `ai_rag_owner`, and upgrades the addon using the restricted login.
+4. The script then starts the Odoo web service with `ai_odoo_app`. The PostgreSQL bootstrap account remains available for administration and the database health check.
+
+The script does not run `docker compose down`, remove volumes, delete the database, or replace the PostgreSQL/Odoo stack. Keep the generated `deployment/.env`, its backup, and database dumps private. Never paste their contents into chat or commit them.
+
+For an existing production Odoo deployment, do not run this disposable-harness script blindly. Provision an equivalent dedicated database role through the deployment's approved DBA/change process and grant only the privileges required by that deployment.
