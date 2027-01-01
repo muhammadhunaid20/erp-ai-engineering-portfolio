@@ -27,14 +27,15 @@ def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) 
     """Split text into bounded, overlapping chunks without returning blanks."""
     if size < 1 or overlap < 0 or overlap >= size:
         raise ValueError("Require size > overlap >= 0")
-    text = " ".join(text.split())
+    # Keep line breaks: a list item or heading without a full stop must stay separate.
+    text = "\n".join(line for line in (" ".join(raw.split()) for raw in text.splitlines()) if line)
     if not text:
         return []
     chunks, start = [], 0
     while start < len(text):
         end = min(start + size, len(text))
         if end < len(text):
-            boundary = text.rfind(" ", start, end)
+            boundary = max(text.rfind(" ", start, end), text.rfind("\n", start, end))
             if boundary > start + size // 2:
                 end = boundary
         chunk = text[start:end].strip()

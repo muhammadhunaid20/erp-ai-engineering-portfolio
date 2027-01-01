@@ -80,6 +80,10 @@ class ChunkingTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             rag.chunk_text("hello", size=10, overlap=10)
 
+    def test_chunk_text_keeps_list_items_on_their_own_lines(self):
+        self.assertEqual(rag.chunk_text("# Returns\r\n\n-  Within 14 days \n- Not opened"),
+                         ["# Returns\n- Within 14 days\n- Not opened"])
+
     def test_unsupported_file_rejected(self):
         with self.assertRaisesRegex(ValueError, "Only UTF-8"):
             rag.ingest_file(None, project_key="p1", path="secret.pdf")
