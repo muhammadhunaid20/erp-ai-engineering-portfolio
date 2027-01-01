@@ -10,6 +10,7 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, UserError
 
 from .assistant_policy import fixed_answer, is_knowledge_question
+from .claim_grounding import ground_response, quote_documents
 from .diagnostics import (
     diagnose_inventory_valuation, diagnose_queue_jobs, diagnose_scheduled_actions,
 )
@@ -21,9 +22,12 @@ _logger = logging.getLogger(__name__)
 
 MAX_PROMPT_CHARS = 4000
 MAX_ERP_CONTEXT_CHARS = 12000
+# Shown instead of an answer that could not be verified.
+_EVIDENCE_ROWS = 5
+_EVIDENCE_CHARS = 4000
 # Recorded with every audit event. Increase it whenever SYSTEM_PROMPT or the
 # context layout changes, so evaluation results can be tied to a prompt version.
-PROMPT_VERSION = "2026-12-30.3"
+PROMPT_VERSION = "2027-01-01.1"
 
 SYSTEM_PROMPT = """
 You are an assistant operating inside Odoo ERP.
@@ -37,6 +41,9 @@ When a retrieved knowledge chunk supports an answer, cite each source in this
 exact verifiable format: [source: filename; chunk_index: 0]. Only cite source/chunk
 pairs present in the retrieved context; never invent citations. Say when no
 supporting source is available.
+Every sentence is checked against the supplied context. Keep the wording of the record or
+document, name the record each fact belongs to, and add no advice, reason or background
+knowledge. Never confirm something only because the question suggests it.
 Similarity values are retrieval-ranking metadata, not proof of factual correctness.
 The supplied ERP context is a limited sample, so do not present it as a complete
 dataset. State when data is missing, truncated, unavailable, or insufficient.
@@ -65,7 +72,7 @@ MODEL_ROUTES = {
         "models": ["account.move", "account.payment", "account.journal", "account.account"],
         "fields": ["display_name", "name", "ref", "date", "invoice_date", "state",
                    "payment_state", "move_type", "amount_total", "amount_untaxed",
-                   "amount", "partner_id", "company_id"],
+                   "amount", "currency_id", "partner_id", "company_id"],
     },
     "sales": {
         "keywords": ["sales", "sale", "quotation", "order", "customer", "crm",
@@ -73,14 +80,14 @@ MODEL_ROUTES = {
         "group": "sales_team.group_sale_salesman",
         "models": ["sale.order", "crm.lead", "res.partner"],
         "fields": ["display_name", "name", "state", "date_order", "expected_date",
-                   "amount_total", "partner_id", "user_id", "team_id", "company_id"],
+                   "amount_total", "currency_id", "partner_id", "user_id", "team_id", "company_id"],
     },
     "purchase": {
         "keywords": ["purchase", "purchasing", "vendor", "supplier", "procurement", "rfq"],
         "group": "purchase.group_purchase_user",
         "models": ["purchase.order", "res.partner"],
         "fields": ["display_name", "name", "state", "date_order", "amount_total",
-                   "partner_id", "user_id", "company_id"],
+                   "currency_id", "partner_id", "user_id", "company_id"],
     },
     "inventory": {
         "keywords": ["inventory", "stock", "warehouse", "product", "quantity",
@@ -513,6 +520,7 @@ class AIOdoo20Workspace(models.Model):
                         knowledge_context, erp_context, prompt,
                         require_citation=knowledge_question,
                     )
+                    answer = ground_response(answer, knowledge_context, erp_context, prompt)
                     break
                 except AIResponseValidationError as exc:
                     # Log the reason only: the rejected text may contain ERP data.
@@ -523,19 +531,12 @@ class AIOdoo20Workspace(models.Model):
                     correction = (
                         "\n\nYour previous draft was rejected (%s). Answer again using only the supplied "
                         "context. Cite every knowledge source exactly as "
-                        "[source: filename; chunk_index: 0]. State no figure, reference or source that "
-                        "is not in the context; if the context is insufficient, say so."
+                        "[source: filename; chunk_index: 0]. Use the wording of the context and state "
+                        "nothing that it does not say; if the context is insufficient, say so."
                     ) % exc.reason_code
         except AIResponseValidationError as exc:
-            if knowledge_question and outcome["sources"]:
-                first = outcome["sources"][0]
-                return result("refused", exc.reason_code, answer=(
-                    "I cannot give a verified answer to this question. The closest approved document is "
-                    "[source: %s; chunk_index: %s]; please consult it directly."
-                ) % (first["source"], first["chunk_index"]))
-            return result("refused", exc.reason_code, error=_(
-                "The assistant could not validate its response. Please retry or ask a narrower question."
-            ))
+            return result("refused", exc.reason_code, answer=self._evidence_answer(
+                prompt, knowledge_context, erp_context))
         except (LLMError, UserError) as exc:
             _logger.warning("AI request failed: user_id=%s (%s)", self.env.uid, type(exc).__name__)
             return result("error", "provider_unavailable", error=_(
@@ -553,6 +554,50 @@ class AIOdoo20Workspace(models.Model):
         else:
             reason_code = "completed"
         return result("completed", reason_code, answer=answer)
+
+    def _evidence_answer(self, prompt, knowledge_context, erp_context):
+        """What to show when no model answer could be verified: the evidence, unchanged.
+
+        Contains only documents and records that were already retrieved for this user.
+        """
+        if knowledge_context:
+            quoted = quote_documents(knowledge_context, prompt)
+            if quoted:
+                source, chunk_index, sentences = quoted
+                return "I could not verify a written answer. The closest approved text says:\n\n%s\n\n%s" % (
+                    "\n".join('"%s"' % sentence for sentence in sentences),
+                    "[source: %s; chunk_index: %s]" % (source, chunk_index))
+            first = knowledge_context[0]
+            return (
+                "I cannot give a verified answer to this question. The closest approved document is "
+                "[source: %s; chunk_index: %s]; please consult it directly."
+            ) % (first["source"], first["chunk_index"])
+        lines = []
+        for sample in erp_context.get("records") or []:
+            fields_info = self.env[sample["model"]].fields_get(attributes=["string", "selection"])
+            shown = sample["data"][:_EVIDENCE_ROWS]
+            lines.append("%s (%s of %s read%s):" % (
+                self.env["ir.model"]._get(sample["model"]).name or sample["model"], len(shown),
+                sample["records_returned"], "; more exist" if sample["truncated"] else ""))
+            for row in shown:
+                title = " ".join(str(row.get("display_name") or row.get("name") or "-").split())
+                details = []
+                for name, value in row.items():
+                    if name in ("display_name", "name") or value is None or value is False or value == "":
+                        continue
+                    info = fields_info.get(name, {})
+                    value = dict(info.get("selection") or []).get(value, value)
+                    details.append("%s: %s" % (info.get("string") or name, " ".join(str(value).split())))
+                lines.append("- " + "; ".join([title] + details)[:400])
+        if lines:
+            return (
+                "I could not verify a written answer. These are the records I read with your access; "
+                "they may not all be relevant:\n\n" + "\n".join(lines)
+            )[:_EVIDENCE_CHARS]
+        return (
+            "I cannot give a verified answer: I found no records or approved documents that support one. "
+            "Please name a record, a product or a document, or ask a narrower question."
+        )
 
     def _audit_outcome(self, action, outcome, request_id, conversation_id=None):
         self.env["ai.odoo20.audit"]._create_event(

@@ -59,6 +59,30 @@ _LABELLED_RE = re.compile(
 )
 
 
+def _words(text):
+    return text.split()
+
+
+_NUMBER_WORDS = {word: value for value, word in enumerate(_words(
+    "two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen "
+    "eighteen nineteen twenty"), start=2)}
+_TENS = {word: value * 10 for value, word in enumerate(_words(
+    "twenty thirty forty fifty sixty seventy eighty ninety"), start=2)}
+_NUMBER_WORDS.update(_TENS)
+_NUMBER_WORD_RE = re.compile(
+    r"\b(?:(%s)[- ](one|two|three|four|five|six|seven|eight|nine)|(%s))\b" % (
+        "|".join(_TENS), "|".join(sorted(_NUMBER_WORDS, key=len, reverse=True))), re.IGNORECASE)
+_ONES = dict(_NUMBER_WORDS, one=1)
+
+
+def _number_words_to_digits(text):
+    def replace(match):
+        if match.group(1):
+            return str(_TENS[match.group(1).lower()] + _ONES[match.group(2).lower()])
+        return str(_NUMBER_WORDS[match.group(3).lower()])
+    return _NUMBER_WORD_RE.sub(replace, text)
+
+
 _NEGATION_RE = re.compile(r"\b(?:no|not|never|none|without|cannot|\w+n['’]t)\b", re.I)
 _SENTENCE_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 _WORD_RE = re.compile(r"[^\W\d_]{4,}")
@@ -165,7 +189,8 @@ def _collect_evidence(value, numbers, texts):
         # Digits inside a date, record reference or file name do not support a figure.
         for pattern in (_DATE_RE, _FILENAME_RE, RECORD_REFERENCE_RE):
             text = pattern.sub(" ", text)
-        for match in _NUMBER_RE.finditer(text):
+        # "ten years" in a document supports "10 years" in the answer.
+        for match in _NUMBER_RE.finditer(_number_words_to_digits(text)):
             parsed = _parse_number(match.group("number"))
             if parsed is not None:
                 numbers.add(parsed)

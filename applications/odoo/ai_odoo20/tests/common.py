@@ -8,11 +8,14 @@ from odoo import Command
 WORKSPACE_CLASS = "odoo.addons.ai_odoo20.models.ai_odoo20_workspace.AIOdoo20Workspace"
 RAG_SEARCH = "odoo.addons.ai_odoo20.models.ai_odoo20_workspace.search_knowledge"
 
+# A statement that the output checks accept without any evidence.
+SAFE_ANSWER = "No matching records are available."
+
 
 class RecordingProvider:
     """Provider double that records what would have left the Odoo server."""
 
-    def __init__(self, answer="A safe answer.", error=None):
+    def __init__(self, answer=SAFE_ANSWER, error=None):
         self.answers = list(answer) if isinstance(answer, (list, tuple)) else [answer]
         self.error = error
         self.calls = []
@@ -67,7 +70,7 @@ class AIOdoo20Fixtures:
         })
 
     @contextmanager
-    def _provider(self, answer="A safe answer.", error=None):
+    def _provider(self, answer=SAFE_ANSWER, error=None):
         provider = RecordingProvider(answer, error)
         with patch(WORKSPACE_CLASS + "._get_llm_provider", lambda workspace: provider):
             yield provider
