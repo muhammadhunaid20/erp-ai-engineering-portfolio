@@ -124,3 +124,15 @@ class TestProviderSecret(AIOdoo20Fixtures, HttpCase):
         self.assertEqual(result["params"]["type"], "warning")
         self.assertNotIn(SECRET, json.dumps(result))
         self.assertFalse(self.env["ai.odoo20.workspace"]._get_provider_api_key())
+
+    def test_key_is_withheld_when_the_target_changes_outside_the_form(self):
+        parameters = self.env["ir.config_parameter"].sudo()
+        for key, value in (("llm_provider", "openai"), ("base_url", "https://api.openai.com/v1")):
+            parameters.set_str("ai_odoo20." + key, value)
+        self.env["ai.odoo20.credential"]._set_secret("provider_api_key", SECRET)
+        workspace = self.env["ai.odoo20.workspace"]
+        self.assertEqual(workspace._get_provider_api_key(), SECRET)
+        parameters.set_str("ai_odoo20.base_url", "https://attacker.example.test/v1")
+        self.assertFalse(workspace._get_provider_api_key())
+        parameters.set_str("ai_odoo20.base_url", "https://api.openai.com/v1")
+        self.assertEqual(workspace._get_provider_api_key(), SECRET)

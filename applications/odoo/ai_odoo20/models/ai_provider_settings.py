@@ -76,24 +76,15 @@ class AIOdoo20Settings(models.TransientModel):
         )
         return values
 
-    @api.model
-    def _ai_odoo20_saved_target(self):
-        """Where the stored key may be sent: it is only valid for this provider and endpoint."""
-        icp = self.env["ir.config_parameter"].sudo()
-        return (
-            icp.get_str("ai_odoo20.llm_provider") or "unconfigured",
-            (icp.get_str("ai_odoo20.base_url") or "").strip().rstrip("/"),
-        )
-
     def set_values(self):
-        previous_target = self._ai_odoo20_saved_target()
-        super().set_values()
         credentials = self.env["ai.odoo20.credential"]
+        previous_target = credentials._saved_target()
+        super().set_values()
         pending = self.sudo().ai_odoo20_api_key_pending
         if pending:
             credentials._set_secret(API_KEY_NAME, pending)
             self.sudo().ai_odoo20_api_key_pending = False
-        elif self._ai_odoo20_saved_target() != previous_target:
+        elif credentials._saved_target() != previous_target:
             # Never send a key to a different provider or host than it was entered for.
             credentials._set_secret(API_KEY_NAME, False)
 
@@ -122,7 +113,7 @@ class AIOdoo20Settings(models.TransientModel):
         model = (self.ai_odoo20_model or "").strip()
         endpoint = (self.ai_odoo20_endpoint or "").strip()
         api_key = self.sudo().ai_odoo20_api_key_pending or ""
-        if not api_key and (provider_name, endpoint.rstrip("/")) == self._ai_odoo20_saved_target():
+        if not api_key and (provider_name, endpoint.rstrip("/")) == self.env["ai.odoo20.credential"]._saved_target():
             api_key = self.env["ai.odoo20.credential"]._get_secret(API_KEY_NAME)
 
         if not provider_name or provider_name == "unconfigured":
