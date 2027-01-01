@@ -3,9 +3,8 @@
 Pattern checks cannot prove that a sentence is true. They reject figures, record
 references, and sources that do not occur in the evidence supplied to the model.
 An answer that cites a document must also share most of its meaningful words with
-that document, and may not add a negation the document does not contain. A real
-figure attached to the wrong label, or a sentence that changes a document's
-meaning in other ways, can still pass, so users must verify important results.
+that document, and may not add a negation the document does not contain. The second
+stage, ``claim_grounding``, compares each statement with one record or sentence.
 """
 import re
 from decimal import Decimal, InvalidOperation
@@ -170,7 +169,7 @@ def _collect_evidence(value, numbers, texts):
         for key, item in value.items():
             if key in _ROW_COUNT_KEYS:
                 continue
-            if key != "id" and not str(key).endswith("_id") or _is_many2one(item):
+            if not (key == "id" or str(key).endswith("_id") and isinstance(item, int)):
                 _collect_evidence(item, numbers, texts)
     elif _is_many2one(value):
         _collect_evidence(value[1], numbers, texts)
