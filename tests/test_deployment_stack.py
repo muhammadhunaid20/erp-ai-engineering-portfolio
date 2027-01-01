@@ -26,7 +26,10 @@ def test_passwords_are_not_command_arguments():
 
 def test_fresh_setup_refuses_an_existing_stack_before_starting_containers():
     script = read("setup-odoo20-dev.sh")
-    assert script.index("dc ps --all --quiet") < script.index("dc up -d --wait db")
+    check = script.index("ps --all --quiet")
+    # Also before a new .env with other passwords, or a network, is created.
+    assert check < script.index('> "$ENV_FILE"') < script.index("docker network create")
+    assert check < script.index("dc up -d --wait db")
     for destructive in ("DROP DATABASE", "down --volumes", "volume rm"):
         assert destructive not in script
 

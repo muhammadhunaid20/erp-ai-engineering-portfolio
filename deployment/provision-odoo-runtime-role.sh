@@ -115,7 +115,8 @@ BEGIN
       AND NOT rolcreatedb
       AND NOT rolcreaterole
       AND NOT rolbypassrls
-  ) INTO mcp_role_valid;
+  ) OR NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_mcp')
+  INTO mcp_role_valid;  -- The MCP service and its login are optional.
 
   IF valid_rag_tables <> 2
      OR owner_login IS DISTINCT FROM FALSE
@@ -143,9 +144,12 @@ DB_CHANGES_STARTED=1
 echo "===== Harden existing RAG role attributes after backup ====="
 dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c "
 ALTER ROLE ai_rag_owner NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
-ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;
 GRANT USAGE, CREATE ON SCHEMA public TO ai_rag_owner;
 "
+if [[ "$(dc exec -T db psql -X -U odoo -d "$DB_NAME" -Atc "SELECT 1 FROM pg_roles WHERE rolname = 'ai_rag_mcp'")" == "1" ]]; then
+  dc exec -T db psql -X -v ON_ERROR_STOP=1 -U odoo -d "$DB_NAME" -c \
+    "ALTER ROLE ai_rag_mcp LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;"
+fi
 
 echo "===== Stop Odoo before transferring application table ownership ====="
 dc stop web

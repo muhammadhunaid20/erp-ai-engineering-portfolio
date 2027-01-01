@@ -16,6 +16,14 @@ for tool in docker openssl curl; do
 done
 docker compose version >/dev/null
 
+# Check first, before any file or network is created. Compose needs values only to parse the file.
+if [[ -n "$(POSTGRES_PASSWORD=unused ODOO_DB_USER=unused ODOO_DB_PASSWORD=unused \
+    docker compose -f deployment/compose.yaml ps --all --quiet)" ]]; then
+  echo "ERROR: This Compose project already has containers. Nothing was changed." >&2
+  echo "To change the runtime login of an existing stack, use deployment/provision-odoo-runtime-role.sh." >&2
+  exit 1
+fi
+
 if [[ ! -f "$ENV_FILE" ]]; then
   {
     printf 'POSTGRES_PASSWORD=%s\n' "$(openssl rand -hex 32)"
@@ -54,12 +62,6 @@ admin_sql() {
 
 docker network inspect "$NETWORK" >/dev/null 2>&1 || docker network create "$NETWORK" >/dev/null
 dc config --quiet
-# Check before "up": Compose could otherwise recreate the containers of an existing stack.
-if [[ -n "$(dc ps --all --quiet)" ]]; then
-  echo "ERROR: This Compose project already has containers. Nothing was changed." >&2
-  echo "To change the runtime login of an existing stack, use deployment/provision-odoo-runtime-role.sh." >&2
-  exit 1
-fi
 dc up -d --wait db
 
 if [[ "$(admin_sql -d postgres -Atc "SELECT count(*) FROM pg_database WHERE datname = '$DB_NAME'")" != "0" ]]; then
