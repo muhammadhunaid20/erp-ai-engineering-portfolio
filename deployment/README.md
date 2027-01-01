@@ -64,6 +64,8 @@ Image tags (`ollama/ollama:latest`, `odoo:20.0`, `pgvector/pgvector:pg16`) and O
 
 The Odoo web container must **not** connect as the PostgreSQL bootstrap account. In this disposable integration harness, PostgreSQL keeps the initial `odoo` role as the cluster administrator for database administration and health checks; the Odoo application connects as the separate `ai_odoo_app` login, which is not a superuser and cannot create roles or databases or bypass row-level security.
 
+Before you start: the knowledge migration must be applied, and the shared Ollama service with both models must run on the same Docker network, because the last step makes a live model call. The MCP login `ai_rag_mcp` is optional. A stack made by `setup-odoo20-dev.sh` already has the restricted login; use this script there only to change its password.
+
 1. Copy `deployment/.env.example` to `deployment/.env` and set a unique `POSTGRES_PASSWORD`. The provisioning script generates and writes a separate random `ODOO_DB_PASSWORD`; do not reuse the administrator password.
 2. From the repository root, run:
 

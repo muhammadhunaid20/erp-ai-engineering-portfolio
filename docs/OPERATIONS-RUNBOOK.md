@@ -79,6 +79,10 @@ dc run --rm --no-deps web odoo -d odoo20_ai_test -u ai_odoo20 --stop-after-init
 dc up -d web
 ```
 
+Version 20.0.1.14.0 binds the stored provider key to its provider and endpoint; the upgrade
+does this for an existing key. Text chunks now keep their line breaks. Documents that contain
+lists or headings should be ingested again, so that each item is checked as its own statement.
+
 Upgrading to 20.0.1.13.0 moves the provider key out of `ir.config_parameter` into a
 model that no user can read over RPC, and deletes the old parameter.
 

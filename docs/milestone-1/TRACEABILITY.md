@@ -57,7 +57,7 @@ order. Results, commits and CI runs are in [the evidence report](../milestone-1-
 | D2 Prompt injection | same | Live `prompt-*` cases: direct, document, record | Verified for these cases and one model |
 | D3 Tool safety | `ai-platform/mcp/server.py` | `R:test_mcp_server_tools`, `deployment/tests/verify_mcp_tools.py` | Verified |
 | D4 Sensitive fields excluded | `MODEL_ROUTES` allowlist | `T:test_unapproved_sensitive_fields_are_never_read`, audit tests | Verified |
-| D5 Output validation | `models/response_guardrails.py` | `R:test_odoo20_response_guardrails`, `T:test_erp_boundaries` | **Partial.** Invented figures, references and citations are rejected. A real figure under a wrong label, or an unsupported sentence without a figure, can pass |
+| D5 Output validation | `models/response_guardrails.py`, `models/claim_grounding.py`, `_evidence_answer` | `R:test_odoo20_response_guardrails`, `R:test_odoo20_claim_grounding`, `R:test_odoo20_answer_benchmark`, `T:test_erp_boundaries` | **Partial.** 0 of 70 false benchmark answers are shown as written. The check compares words, so some false sentences can still pass, and many correct ones are replaced by evidence |
 | D6 Safe errors | `controllers/chatbot.py`, `models/llm_provider.py` | `T:test_provider_failures_are_generic_and_audited`, provider and MCP tests | Verified |
 | D7 Payload-free audit | `models/ai_odoo20_audit.py`, `ai_tool_audit` | `T:test_audit_*`, `R:test_mcp_server_tools`, `deployment/tests/verify_mcp_tools.py` | Verified |
 
@@ -98,12 +98,12 @@ Most items repeat a gate above. These need a decision or go further:
 | Accounting diagnostics | Inventory valuation entries only. Financial statements and totals are refused |
 | Workflow exceptions, stuck jobs, monitoring | Failing or overdue scheduled actions, and OCA queue jobs when installed; administrators only. **No alerting or dashboard** |
 | Delegated identity for MCP ERP tools | **Not implemented.** The tools stay disabled, as the issue allows |
-| Fresh-environment verification | `deployment/setup-odoo20-dev.sh` completed once in an isolated stack on 2026-12-30; not repeated on a separate machine |
+| Fresh-environment verification | `deployment/setup-odoo20-dev.sh` completed from a clean clone in an isolated stack on 2026-12-30 and 2027-01-01; not run on a separate machine |
 
 ## Not verified
 
 | Item | Needs |
 |---|---|
 | Acceptance by representative users in the target Odoo (`CLAUDE.md`, definition of done) | The owner's users and companies |
-| D5 beyond pattern checks | The owner to accept the documented limit, or further work |
+| D5 for every possible claim | Not achievable with word comparison. The owner to accept [the limit](../ai-odoo20/SECURITY.md#what-it-cannot-do), or ask for a different method |
 | Live OpenAI and Anthropic calls | Approved keys and spending, or a decision to ship them as unverified |

@@ -2,7 +2,7 @@
 
 Working status for AI Odoo 20. The release gate is [the completion contract](../milestone-1-completion-contract.md).
 
-- **Last updated:** 2026-12-31
+- **Last updated:** 2027-01-01
 - **Release decision:** not ready; keep PR #18 in draft. Do not merge.
 - **Results:** [evidence report](../milestone-1-evidence.md). **Per gate:** [traceability matrix](TRACEABILITY.md).
 - **Original findings:** [AUDIT-REPORT.md](AUDIT-REPORT.md) describes `42b29aa` and has not been rewritten.
@@ -28,7 +28,7 @@ IDs match section 9 of the audit report.
 | Item | Status |
 |---|---|
 | Target multi-user, multi-company acceptance (task 14) | Open: needs representative users |
-| Gate D5: accept that output checks cannot catch every unsupported sentence | Open |
+| Gate D5: accept [the remaining limit](../ai-odoo20/SECURITY.md#what-it-cannot-do) of the per-statement check, or ask for another method | Open |
 | OpenAI and Anthropic: approve a live test, or ship as unverified | Open |
 | Issue #17: agree to leave out streaming and alerting | Proposed in the matrix; needs confirmation |
 | PR #19 overlaps this branch with a competing audit model | Open: close or keep |
@@ -49,3 +49,4 @@ IDs match section 9 of the audit report.
 | 2026-12-30 | `6da5391` | First fully green CI after the security work ([52769277650](https://github.com/muhammadhunaid20/erp-ai-engineering-portfolio/actions/runs/52769277650)). The previous run, on `d9b3e3e`, failed in the browser step because harness steps did not share a filestore. |
 | 2026-12-30 | `eec3657` | Deployment and runbook work. CI push run green; full local suite 146 passed, 2 failed. Work paused at the owner's request. |
 | 2026-12-31 | `a3baa39` | Tasks 6, 7, 9, 12, 13, 15 and 16 closed. Six defects found and fixed; two CI runs failed on the way. Results are in the evidence report. |
+| 2027-01-01 | `5730da7` | Answers are checked per statement; 12 review findings fixed; provider key bound to its target; engineering guide added. D5 stays open. |

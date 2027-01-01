@@ -1,5 +1,7 @@
 # AI App Odoo 20
 
+How it is designed, secured and tested: [engineering guide](../../../docs/ai-odoo20/README.md).
+
 A development-beta AI assistant addon for an existing Odoo 20 installation. It extends Odoo; it does not replace, provision, or distribute the ERP platform.
 
 ## Compatibility and prerequisites
@@ -27,7 +29,7 @@ The optional repository development harness is documented in [deployment/README.
 
 Open **AI Odoo 20 App → AI Setup** as an Odoo system administrator. Select a provider, confirm the model and endpoint, enter an API key for a cloud provider, and select **Test Connection**.
 
-The test sends a real inference request and expects a non-empty response. **Test Connection** saves the tested values only after success; Odoo's standard **Save** button stores them without a test. The API key field is write-only: a stored key is never sent back to the browser, and it is deleted when the provider or endpoint changes. A real request may consume quota or incur a provider charge.
+The test sends a real inference request and expects a non-empty response. **Test Connection** saves the tested values only after success; Odoo's standard **Save** button stores them without a test. The API key field is write-only: a stored key is never sent back to the browser, it is deleted when the provider or endpoint changes, and it is withheld if they are changed outside this form. A real request may consume quota or incur a provider charge.
 
 | Provider | Documented default model | Endpoint |
 |---|---|---|
@@ -49,7 +51,7 @@ The separate MCP knowledge service is documented in [ai-platform/mcp/README.md](
 - Authenticated chat and history JSON-RPC endpoints; the history endpoint never elevates privileges.
 - Completed chat turns persisted in the private workspace model.
 - Chat turns are grouped into per-user, per-company conversations; the latest conversation resumes on open, users can browse and resume recent conversations, start a new conversation, and delete the selected conversation. Conversation lists and message history are bounded and disclose when older entries are omitted.
-- Chat, history-read, provider-error, and conversation-deletion decisions write payload-free audit events with actor, active company, project, action, decision, reason code, request ID, and optional conversation ID. Audit records are read-only and readable only by system administrators. Provider connection tests and rejected model outputs are also audited without prompts, answers, or credentials. Model responses are bounded to 12,000 characters, and explicit source citations must match a retrieved source/chunk pair before a turn is stored.
+- Chat, history-read, provider-error, and conversation-deletion decisions write payload-free audit events with actor, active company, project, action, decision, reason code, request ID, and optional conversation ID. Audit records are read-only and readable only by system administrators. Provider connection tests and rejected model outputs are also audited without prompts, answers, or credentials. Model responses are bounded to 12,000 characters, and explicit source citations must match a retrieved source/chunk pair before a turn is stored. Each statement is then compared with one record or document sentence: unsupported sentences are removed, contradictions are rejected, and an answer that cannot be verified is replaced by the evidence itself ([details and limits](../../../docs/ai-odoo20/SECURITY.md#output-validation)).
 - Inventory valuation diagnostics use Odoo 20's move-based stock accounting model. They inspect a bounded sample of completed, real-time-valued stock moves using the authenticated user's ORM access and Odoo's own valuation-accounting eligibility check. They identify expected-but-missing journal entries and linked journal entries that are not posted; they do not calculate monetary balances, modify records, or claim a complete reconciliation.
 - When the optional OCA `queue_job` module is installed, system administrators can inspect failed and long-running jobs for the active company. Queue diagnostics are read-only and never retry, cancel, or modify jobs.
 

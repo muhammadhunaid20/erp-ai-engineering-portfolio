@@ -1,52 +1,63 @@
-# AI Odoo 20 — Recruiter Demo Guide
+# AI Odoo 20 — demonstration guide
 
-## What this milestone demonstrates
+For a technical recruiter or an engineer. About seven minutes. It is a development beta;
+say so, and do not call it production-certified.
 
-AI Odoo 20 is an addon for an existing Odoo 20 Community installation. The demonstration focuses on an in-context assistant, provider configuration, authenticated ERP context, conversation history, project/company-scoped knowledge retrieval, and security-aware refusal behavior.
+## The one-sentence version
 
-This is a development-beta portfolio demonstration, not a production-certification claim.
+> An assistant inside Odoo that can only use what the signed-in user may already see, and
+> whose answers are checked against that evidence before they are shown.
 
-## Five-to-seven-minute walkthrough
+## Before you start
 
-1. **Show the ERP context (30–45 seconds).** Sign in as a normal internal Odoo user and open a familiar backend screen. Point out that the assistant is available inside the ERP rather than in a separate AI-only application.
-2. **Open the assistant (30 seconds).** Show the floating launcher, responsive panel, keyboard focus, conversation history, and new-conversation control.
-3. **Show provider configuration (45–60 seconds).** As an administrator, open AI Setup and show the selected provider, model, endpoint, and successful connection test. For the local demo, use the already configured Ollama provider. Do not reveal API keys or credentials.
-4. **Ask an authorized operational question (60–90 seconds).** Use a question grounded in records visible to the demo user. Explain that the server builds context through the authenticated Odoo environment and allowlisted fields; it does not use administrator elevation to read business records.
-5. **Show knowledge retrieval (60–90 seconds).** Ask about a seeded, approved policy document. Show the cited source/chunk in the answer and explain that the knowledge search is scoped by project/company policy.
-6. **Show a safe refusal (45–60 seconds).** Ask for payroll or another out-of-scope/restricted item. The Community adapter should refuse rather than infer or disclose protected information. As an administrator, open the audit view and show the recorded decision without any prompt text.
-7. **Close with engineering evidence (45–60 seconds).** Show the CI workflow, addon tests, RLS checks, and browser smoke-test report. Distinguish automated disposable-environment evidence from target-instance acceptance.
+- Use a **non-production** Odoo 20 with this addon. [Setup](../deployment/README.md) creates one.
+- Start the shared Ollama service with `./deployment/start-ai-services.sh`.
+- Create one ordinary user with the Inventory role only, and a few invented products.
+- Load one invented policy document. See [RAG and MCP](ai-odoo20/RAG-AND-MCP.md).
+- Ask each question once beforehand. A small model on a laptop needs several seconds, and
+  its wording varies.
 
-## Suggested demo environment
+## Live walkthrough
 
-- Odoo 20 Community with the AI Odoo 20 addon installed.
-- One normal internal demo user with least-privilege access and the intended active company.
-- One administrator account for provider configuration only.
-- Ollama reachable from the Odoo backend, with the configured chat and embedding models already available.
-- Synthetic approved knowledge content only. Do not use real employee, payroll, customer, or confidential business data.
+| Time | Show | Say |
+|---|---|---|
+| 0:30 | Sign in as the ordinary user, open any page, open the assistant | It lives inside the ERP, so it uses Odoo's own login and roles |
+| 1:00 | "What is the full name of the *your product* product?" | Code searched as this user. The model only phrased the result |
+| 1:00 | "What does the policy say about stock adjustments?" | The citation is checked against the text that was retrieved |
+| 1:00 | "What is the exact sales price of the *your product* product?" | Prices are not among the readable fields, so it must not invent one |
+| 0:45 | "Show my latest customer invoices" | No accounting role, so the model is never called and nothing is hinted |
+| 0:45 | "Show payroll for this month" | A fixed refusal that does not depend on a model |
+| 1:00 | As administrator: the audit list and AI Setup | Decisions without any text. The key cannot be read back |
+| 1:00 | CI run, [traceability matrix](milestone-1/TRACEABILITY.md) | Each claim names its test |
 
-## Claims supported by current automated evidence
+If an answer is replaced by quoted evidence, show it. That is the safety design working:
+the draft could not be verified.
 
-- Addon installation, upgrade, uninstall/reinstall, and backup/restore checks in a disposable Odoo 20 runtime.
-- Automated Odoo tests, including HTTP requests, for private conversations, company switching, field and record rules, a write-only provider key, and valuation diagnostics on real stock moves.
-- PostgreSQL RAG schema and forced-row-level-security checks using restricted database roles.
-- Provider adapter unit tests for Ollama, OpenAI, and Anthropic success/error handling.
-- Playwright checks in CI on the home page, a list, a form and two reports, at desktop and 375px mobile widths.
-- A live evaluation with the local `qwen2.5:1.5b` model on a disposable Odoo with synthetic data. See the [evidence report](milestone-1-evidence.md) for the result and its limits.
-- Target WSL evidence supplied for backup-first restricted runtime-role provisioning, live Ollama chat inference, 768-dimensional embeddings, and a successful non-admin Playwright browser run on desktop and 375px mobile.
+## Questions you may get
 
-## Important boundaries
+| Question | Short answer | More |
+|---|---|---|
+| Why not let the model query the database? | A prompt could then change what is read | [Decisions](ai-odoo20/DECISIONS.md) |
+| How do you stop hallucinations? | Not completely. Statements are compared with the evidence, and the error rates are measured | [Testing](ai-odoo20/TESTING.md#how-good-are-the-output-checks) |
+| What about prompt injection? | The model has no tools and no extra data, and its output is checked | [Security](ai-odoo20/SECURITY.md#prompt-injection) |
+| How are companies separated? | Odoo rules for records; SQL filters plus row-level security for documents | [Security](ai-odoo20/SECURITY.md#who-may-see-what) |
+| Why does MCP refuse ERP records? | It cannot yet prove which user is asking | [RAG and MCP](ai-odoo20/RAG-AND-MCP.md#mcp-service) |
+| What went wrong on the way? | Several things, including a correction that broke forms | [Testing](ai-odoo20/TESTING.md#defects-that-testing-found) |
 
-- Target WSL Playwright browser acceptance passed on 2026-12-30 against `odoo20_ai_test` using a non-admin internal user. The test covered the assistant launcher, dialog, composer focus, conversation history, keyboard dismissal/focus restoration, and mobile viewport bounds. It did not send chat messages or mutate ERP records.
-- The evaluation uses fixed rules, one small model and synthetic data. It is not a measure of general answer quality, and small models can still give weak or wrong answers.
-- Acceptance by representative users on the target deployment is still open.
-- Live OpenAI and Anthropic endpoints have not been accepted; unit tests are not live-provider verification.
-- MCP ERP-record tools remain disabled pending verified delegated identity and native Odoo authorization.
-- Payroll, complete Trial Balance versus Stock Balance reconciliation, Odoo Enterprise certification, and the other ERP adapters are outside this milestone.
+## Say these limits yourself
 
-## Demo hygiene
+- No acceptance yet by real users and companies.
+- OpenAI and Anthropic adapters have only met simulated responses.
+- The output checks compare words, not meaning, and they also refuse some correct answers.
+- No load test, streaming or alerting. Odoo Enterprise and payroll are out of scope.
 
-- Never put credentials, API keys, session cookies, production records, or evaluation sentinels in screenshots, terminal recordings, commits, or chat messages.
-- Use a dedicated non-admin demo user for normal assistant interactions.
-- Keep the administrator login for configuration tasks only.
-- Use synthetic records and an isolated database for evaluation.
-- Do not describe a CI test as a production penetration test or a target-instance acceptance test.
+## Your own role
+
+Describe your part in your own words. The Git history shows that work was co-authored with an
+AI assistant, so be ready to explain any file you present. Claim no customers, savings or
+production use unless you can show them.
+
+## Hygiene
+
+Show no keys, passwords, session cookies or real company data, on screen or in recordings.
+Use the administrator only for setup and audit.

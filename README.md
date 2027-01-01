@@ -56,7 +56,7 @@ docs/                  Architecture, installation and operations guides
 5. Deploy shared AI services only if your chosen features require them.
 6. Run the repository validation and adapter-specific tests before production use.
 
-For repository setup and validation, see [Portability and Reproducibility](docs/PORTABILITY-AND-REPRODUCIBILITY.md). For a concise product walkthrough and verified scope, see the [AI Odoo 20 recruiter demo guide](docs/AI-ODOO20-RECRUITER-DEMO.md).
+For repository setup and validation, see [Portability and Reproducibility](docs/PORTABILITY-AND-REPRODUCIBILITY.md). For a concise product walkthrough and verified scope, see the [AI Odoo 20 demonstration guide](docs/AI-ODOO20-RECRUITER-DEMO.md). Its architecture, security and testing are explained in the [engineering guide](docs/ai-odoo20/README.md).
 
 ## Status
 

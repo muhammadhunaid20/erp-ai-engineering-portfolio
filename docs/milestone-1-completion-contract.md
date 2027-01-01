@@ -2,7 +2,7 @@
 
 This document is the release gate for Milestone 1. A capability is complete only when its implementation, automated tests, runtime evidence, security evidence, and operator documentation are present.
 
-Ticked gates are backed by [the traceability matrix](milestone-1/TRACEABILITY.md) and [the evidence report](milestone-1-evidence.md), last updated 2026-12-31. The milestone is **not** complete: one gate is open below, and target-user acceptance is outstanding.
+Ticked gates are backed by [the traceability matrix](milestone-1/TRACEABILITY.md) and [the evidence report](milestone-1-evidence.md), last updated 2027-01-01. The milestone is **not** complete: one gate (output validation) is open below, and target-user acceptance is outstanding.
 
 ## Scope and release boundary
 
